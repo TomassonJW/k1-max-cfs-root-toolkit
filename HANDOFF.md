@@ -1,5 +1,17 @@
 # HANDOFF — index de reprise
 
+## 7 décembre - fin V6 posée, filament T1B resté en tête
+
+Document 112, ADR-082, paquet `end-false-runout-v6` (retour arrière dans son
+README). Point de reprise :
+1. Thomas repousse le filament dans la case B du CFS 1 ; lire
+   `BOX_GET_FILAMENT_SENSOR_STATE ADDR=1 POSITION=MATERIAL` (bit B = 2) ;
+2. capteur relu présent : retrait normal à chaud de T1B (coupe déjà faite),
+   ou impression suivante sur T1B ;
+3. relire la première vraie fin sous V6 : `cfs_errors_masked`,
+   `stock_flush_refused`, rembobinage complet ;
+4. prochain paquet : réépingler la fin, l'ancien V5 n'est plus en service.
+
 ## 15 novembre, 14:36 - relais de bobine raté, impression reprise à la main
 
 Document 110. L'impression `_events_places_PLA_3h16m` tourne de nouveau sur

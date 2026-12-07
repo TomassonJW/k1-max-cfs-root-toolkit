@@ -21,6 +21,8 @@ garde (ADR-074). Jamais de poussée de filament buse froide : la garde
 jamais la retirer sans décision de Thomas, et jamais avant la fin V5. Remettre
 `auto_refill` à 0 n'arrête pas une routine stock déjà lancée par une erreur
 CFS (ADR-076, document 104).
+La fin V6 (ADR-082, document 112) remplace la V5 depuis le 7 décembre 2026 :
+hors impression, elle filtre la fausse « bobine vide » et refuse ce vidage.
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 
