@@ -36,3 +36,5 @@ remplacement se lit vide à tort, le relais stock finira en pause.
 - 19:06 : retrait de T1B à chaud sans passage au cutter. Erreur de méthode de
   l'agent : l'essai de 16:13 suivait une coupe, pas celui-ci. Le CFS a tiré 13 s
   puis refusé (`key849`), filament toujours en tête.
+- 19:18-19:20, accord de Thomas : `G28 X Y`, 220 °C, coupe vue par son capteur,
+  recul, rembobinage de B réussi. Tête et tubes vides, chauffes à zéro.
