@@ -1,5 +1,12 @@
 # HANDOFF — index de reprise
 
+## 7 décembre, 17:08 - avalement automatique (V8 posée)
+
+Document 114, ADR-084. Point de reprise :
+1. lire dans le journal la première insertion (`kctrl_end.swallow`) ;
+2. Thomas abandonne la case A : l'essai sur A ci-dessous n'est plus à faire ;
+3. proposé, non construit : en fin, attendre le retour du capteur de case.
+
 ## 7 décembre, soir - capteurs de case CFS ignorés (V7 posée)
 
 Document 113, ADR-083. Point de reprise :
