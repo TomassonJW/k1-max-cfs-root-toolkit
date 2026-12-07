@@ -5,7 +5,7 @@
 Fausse « bobine vide » sur T1B en fin d'impression : vidage stock lancé, arrêt
 d'urgence, puis Klipper tué par un défaut constructeur. `end-false-runout-v6`
 posé au repos : `ready`, bouclier `bus+flush`. Tête sortie du bac (`G28 Y`),
-chauffes à zéro, T1B gardé en tête et attribué, case B du CFS 1 lue vide.
+chauffes à zéro. T1B retiré à chaud à 16:13 : tête et tube vides.
 Pas encore vu : une vraie fin sous V6. Document 112.
 
 ## 15 novembre, 14:36 - relais de bobine raté en impression, repris à la main (document 110)

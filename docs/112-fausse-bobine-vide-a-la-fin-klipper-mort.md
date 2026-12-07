@@ -32,12 +32,14 @@ aucun vidage lancé.
   de la case B lit vide (masque `c`) alors que le tube lit présent (`2`) : le
   rembobinage serait refusé (`RETRUDE_ERR4`, document 104).
 
+- 16:11 : capteur de B relu présent (`e`). Retrait à chaud à 220 °C, tête
+  immobile : recul de la tête puis rembobinage CFS en 16 s. Tube libre (`0`),
+  tête vide, attribution levée seule, chauffes à zéro, PLA noir réinscrit sur B.
+
 ## Pas encore prouvé
 
 - Une vraie fin d'impression sous V6.
 - Un arrêt d'urgence réel avec `tmc_uart.py` corrigé.
 - Pendant une impression ou une pause, l'alerte n'est pas filtrée : le voyant
   peut rester rouge.
-- Tant que B lit vide, un départ sur une autre case est refusé : la tête tient
-  B. Geste attendu : repousser le filament dans la case B du CFS 1, puis retrait
-  à chaud.
+- Le premier départ après ce retrait manuel (`last_cmd` vaut encore `T1B`).
