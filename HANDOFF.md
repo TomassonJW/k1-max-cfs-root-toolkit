@@ -1,5 +1,10 @@
 # HANDOFF — index de reprise
 
+## 7 décembre, 17:50 - V9 prête, à poser au repos
+
+Document 115, ADR-085. Point de reprise : poser à la fin de l'impression en
+cours, puis relire la première fin et le premier relais.
+
 ## 7 décembre, 17:08 - avalement automatique (V8 posée)
 
 Document 114, ADR-084. Point de reprise :

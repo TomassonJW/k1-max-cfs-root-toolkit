@@ -1,5 +1,11 @@
 # STATE
 
+## 7 décembre, 17:50 - capteur B instable, correctif V9 prêt (ADR-085)
+
+`cfs-unstable-slot-v9` : fin et rembobinage attendent le capteur, relais protégé,
+avalement muet en impression. 206 essais verts. Pas encore posé : impression en
+cours. Document 115.
+
 ## 7 décembre, 17:08 - avalement automatique du filament, posé (ADR-084)
 
 La carte CFS signale l'insertion sans lancer son moteur ; `cfs-auto-swallow-v8`
