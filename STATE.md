@@ -1,5 +1,14 @@
 # STATE
 
+## 7 décembre, 19:21 - V9 posée, tête vide (ADR-085)
+
+`cfs-unstable-slot-v9` en service, attente du capteur portée à 300 s (absences
+relevées jusqu'à 170 s). T1B et T1C de nouveau en relais. Chauffes à zéro.
+À 19:06, retrait de T1B lancé sans coupe, contre ADR-037 : refusé (`key849`),
+filament resté en tête. À 19:20, retrait normal avec coupe réussi : tête et tubes
+vides, tête à X38 Y273. Pas encore vus sous V9 : changement de couleur, relais,
+fin. Document 115.
+
 ## 7 décembre, 17:08 - avalement automatique du filament, posé (ADR-084)
 
 La carte CFS signale l'insertion sans lancer son moteur ; `cfs-auto-swallow-v8`

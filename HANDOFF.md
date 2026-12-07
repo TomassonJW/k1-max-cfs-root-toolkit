@@ -1,5 +1,12 @@
 # HANDOFF — index de reprise
 
+## 7 décembre, 19:21 - V9 posée, imprimante prête
+
+Document 115, ADR-085. Point de reprise :
+1. relire l'impression multicouleur de la nuit (B et C noirs, D blanc) : premier
+   changement de couleur, premier relais, fin (`kctrl_end.slot_waits`) ;
+2. Thomas présent : chercher un rembobinage sans capteur de case.
+
 ## 7 décembre, 17:08 - avalement automatique (V8 posée)
 
 Document 114, ADR-084. Point de reprise :
