@@ -26,3 +26,13 @@ Date : 7 décembre 2026. Suite des documents 113 et 114.
 Pas encore vus : fin, rembobinage répété et relais réels sous la V9. Aucun
 relais réel non plus depuis `resilience-v2` (15 novembre). Si la case de
 remplacement se lit vide à tort, le relais stock finira en pause.
+
+## Pose, 7 décembre 2026
+
+- 18:59 : V9 posée au repos ; 19:08 : attente portée de 120 à 300 s. De 17:30 à
+  18:58, B s'était lu vide 142 fois, 3308 s en tout, 170 s au plus long.
+- 19:03 : B relu présent juste après le relâchement du tampon du CFS. Une seule
+  observation, aucun lien prouvé.
+- 19:06 : retrait de T1B à chaud sans passage au cutter. Erreur de méthode de
+  l'agent : l'essai de 16:13 suivait une coupe, pas celui-ci. Le CFS a tiré 13 s
+  puis refusé (`key849`), filament toujours en tête.

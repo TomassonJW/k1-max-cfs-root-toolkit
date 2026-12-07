@@ -1,9 +1,11 @@
 # HANDOFF — index de reprise
 
-## 7 décembre, 17:50 - V9 prête, à poser au repos
+## 7 décembre, 19:08 - V9 posée, T1B à retirer avec coupe
 
-Document 115, ADR-085. Point de reprise : poser à la fin de l'impression en
-cours, puis relire la première fin et le premier relais.
+Document 115, ADR-085. Point de reprise :
+1. avec l'accord de Thomas présent : retrait normal de T1B (chauffe, cutter,
+   recul, rembobinage), avant tout départ ;
+2. relire la première fin, le premier changement de couleur et le premier relais.
 
 ## 7 décembre, 17:08 - avalement automatique (V8 posée)
 

@@ -243,10 +243,10 @@ def test_a_refusal_slipping_through_is_asked_again():
     assert bus.cmd_send_data_with_response(REWIND_B, 150) is OK and len(bus.sent) == 3
 
 
-def test_a_dead_slot_goes_to_the_stock_after_two_minutes():
+def test_a_dead_slot_goes_to_the_stock_after_five_minutes():
     end, bus, moves, clock = change(0xC, [ERR4])
     bus.cmd_send_data_with_response(REWIND_B, 150)
-    assert len(bus.sent) == 1 and 120 <= bus.sent[0][0] < 121
+    assert len(bus.sent) == 1 and 300 <= bus.sent[0][0] < 301
 
 
 def test_the_owned_end_keeps_its_own_waits():

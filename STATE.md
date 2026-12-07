@@ -1,10 +1,11 @@
 # STATE
 
-## 7 décembre, 17:50 - capteur B instable, correctif V9 prêt (ADR-085)
+## 7 décembre, 19:08 - V9 posée, T1B mal retiré de la tête (ADR-085)
 
-`cfs-unstable-slot-v9` : fin et rembobinage attendent le capteur, relais protégé,
-avalement muet en impression. 225 essais verts, changements de couleur compris. Pas encore posé : impression en
-cours. Document 115.
+`cfs-unstable-slot-v9` en service, attente du capteur portée à 300 s (absences
+relevées jusqu'à 170 s). T1B et T1C de nouveau en relais. Chauffes à zéro.
+À 19:06, retrait de T1B lancé sans coupe, contre ADR-037 : refusé (`key849`),
+filament reculé de 35 mm au plus mais toujours en tête. Document 115.
 
 ## 7 décembre, 17:08 - avalement automatique du filament, posé (ADR-084)
 
