@@ -1,5 +1,15 @@
 # HANDOFF — index de reprise
 
+## 7 décembre - fin V6 posée, T1B retiré, imprimante prête
+
+Document 112, ADR-082, paquet `end-false-runout-v6` (retour arrière dans son
+README). Point de reprise :
+1. relire le prochain départ, surtout sur T1B (`last_cmd` encore à `T1B`) ;
+2. Thomas nettoie les capteurs A et B du CFS 1 ;
+3. relire la première vraie fin sous V6 : `cfs_errors_masked`,
+   `stock_flush_refused`, rembobinage complet ;
+4. prochain paquet : réépingler la fin, l'ancien V5 n'est plus en service.
+
 ## 15 novembre, 14:36 - relais de bobine raté, impression reprise à la main
 
 Document 110. L'impression `_events_places_PLA_3h16m` tourne de nouveau sur
