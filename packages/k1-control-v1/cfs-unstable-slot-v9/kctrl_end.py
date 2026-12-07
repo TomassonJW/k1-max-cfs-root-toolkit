@@ -37,6 +37,10 @@ no motor, when the slot reads empty at that instant: the end waits for the slot
 to read present, hides that single refusal from the stock module and asks
 again. A relay never sees the spent slot as its own replacement. Insertions
 reported by a flickering sensor, or during a print, swallow nothing.
+The same holds for every load and rewind of a colour change: exchange() stands
+around each bus question, waits for the slot before the two commands the board
+refuses on an empty slot, and keeps the stock view of the idle slots steady
+for the length of a print.
 """
 
 import logging
@@ -103,7 +107,7 @@ class Swallow:
     re-insertion counts: on 7 December 2026 a hand took 4.5 s. A flickering
     sensor is recognised by its reports: more than LIMIT per WINDOW.
     """
-    DELAY = 5.
+    DELAY = 1.5
     LIMIT = 4
     WINDOW = 600.
     # Dead slot sensor, abandoned by Thomas on 7 December 2026.
@@ -268,6 +272,10 @@ class CutProof:
         return self.cut_confirmed and self.released
 
 
+class OwnRead(bytes):
+    """A question of this module: its answer must stay the plain truth."""
+
+
 class SlotGone(Exception):
     """The slot never read present again; nothing was pulled yet."""
 
@@ -279,6 +287,8 @@ class KctrlEnd:
     phase, run = 'idle', None
     rewind_refused = False
     refusals = 0
+    exchanging = False
+    slot_waits = 0
 
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -304,6 +314,7 @@ class KctrlEnd:
         self.command_error = ''
         self.originals = {}
         self.shield = ''
+        self.removed, self.calm, self.present = set(), {}, {}
         self.masked = 0
         self.flush_refused = 0
         self.flush = None
@@ -367,6 +378,9 @@ class KctrlEnd:
         if bus is not None and hasattr(bus, 'kctrl_filter'):
             self.swallow = Swallow(self)
             bus.kctrl_filter = self.filter_answer
+            if hasattr(bus, 'kctrl_exchange'):
+                bus.kctrl_exchange = self.exchange
+                self.exchanging = True
             parts.append('bus')
         if callable(self.gcode.ready_gcode_handlers.get(FLUSH)):
             self.flush = self.gcode.register_command(FLUSH, None)
@@ -401,11 +415,13 @@ class KctrlEnd:
                 return response
             if self.swallow is not None:
                 self.swallow.note(raw)
-            other = self._refused_rewind(raw) or self._spent_hidden(raw)
+            other = (self._refused_rewind(raw) or self._spent_hidden(raw)
+                     or self._steady_slots(raw))
             if other is not None:
                 return dict(response, **{'#msg': other}) if isinstance(response, dict) else other
             clean = state_poll_without_runout(raw)
-            if clean is None or (self.printing() and not self.contradicted(clean[1])):
+            if clean is None or (self.printing() and not self.contradicted(clean[1])
+                                 and not self._changing()):
                 return response
             self.masked += 1
             if self.masked == 1 or self.masked % 100 == 0:
@@ -429,6 +445,164 @@ class KctrlEnd:
         frame[3] = 0
         frame[-1] = crc8(frame[2:-1])
         return type(raw)(frame)
+
+    def _changing(self):
+        """Printing, not paused, head empty: a tool change. A runout pauses."""
+        try:
+            return (self._status('print_stats').get('state') == 'printing'
+                    and self._status('pause_resume').get('is_paused') is False
+                    and self._head() is False)
+        except Exception:
+            return False
+
+    def _steady_slots(self, raw):
+        """During a print the stock module never sees an idle slot removed.
+
+        A state poll 0x30 carries one byte per slot (1 inserted, 2 removed).
+        What was hidden and is still out is told at the first poll afterwards.
+        """
+        frame = list(raw)
+        if (len(frame) != 10 or frame[0] != 0xF7 or frame[1] not in (1, 2, 3, 4)
+                or frame[2] != 7 or frame[4] != 0x0A or frame[3] not in (0, 0x30)
+                or crc8(frame[2:-1]) != frame[-1]):
+            return None
+        names = ['T%d%s' % (frame[1], letter) for letter in 'ABCD']
+        active = self.printing() or self.inflight
+        if frame[3] == 0:
+            self.calm[frame[1]] = list(frame)
+            gone = [name for name in names if name in self.removed]
+            if active or not gone:
+                return None
+            self.removed.difference_update(gone)
+            frame[3] = 0x30
+            frame[5:9] = [2 if name in gone else 0 for name in names]
+        else:
+            if not active:
+                self.removed.difference_update(
+                    name for name, event in zip(names, frame[5:9]) if event)
+                return None
+            calm = self.calm.get(frame[1])
+            route = self._route()
+            before = list(frame)
+            for i, name in enumerate(names):
+                if frame[5 + i] == 2 and name != route and calm:
+                    self.removed.add(name)
+                    frame[5 + i] = 0
+                elif frame[5 + i] == 1 and name in self.removed:
+                    self.removed.discard(name)
+                    frame[5 + i] = 0
+            if frame == before:
+                return None
+            if not any(frame[5:9]) and calm:
+                frame = list(calm)
+        frame[-1] = crc8(frame[2:-1])
+        return type(raw)(frame)
+
+    def exchange(self, send, args, kwargs):
+        """Around every bus question; only send() itself may raise."""
+        if args and isinstance(args[0], OwnRead):
+            return send(*args, **kwargs)
+        slot, request = None, None
+        try:
+            request = list(args[0]) if args and isinstance(args[0], (bytes, bytearray, list)) else None
+            if threading.current_thread() is threading.main_thread():
+                slot = self._asked_slot(request)
+            if slot is not None:
+                self._hold(slot, request)
+        except Exception:
+            logging.exception('kctrl_end: before a CFS question')
+        response = send(*args, **kwargs)
+        try:
+            attempt = 0
+            while slot is not None and self._refusal(slot, request, response) and attempt < REWINDS - 1:
+                attempt += 1
+                self.refusals += 1
+                if not self._hold(slot, request):
+                    break
+                response = send(*args, **kwargs)
+            return self._slots_view(request, response)
+        except Exception:
+            logging.exception('kctrl_end: after a CFS question')
+            return response
+
+    def _asked_slot(self, request):
+        """The slot of a load (0x10, first step) or of a rewind (0x11)."""
+        if self.inflight or not request or len(request) < 6 or request[2] != 0xFF:
+            return None
+        addr, cmd, mask = request[0], request[3], request[4]
+        if addr not in (1, 2, 3, 4) or cmd not in (0x10, 0x11) or (cmd == 0x10 and request[5] != 0):
+            return None
+        if cmd == 0x11 and mask == 0:
+            route = self._route()
+            return route if route is not None and int(route[1]) == addr else None
+        for letter, bit in BITS.items():
+            if bit == mask:
+                return 'T%d%s' % (addr, letter)
+        return None
+
+    def _hold(self, slot, request):
+        """Wait for the slot to read present; True when it does or is unreadable."""
+        start = self.reactor.monotonic()
+        seen = False
+        while not self.printer.is_shutdown():
+            mask = self._sensor_mask(int(slot[1]), SLOT_SENSORS)
+            now = self.reactor.monotonic()
+            seen = mask is None or bool(mask & BITS[slot[2]])
+            if seen or now - start >= SLOT_WAIT:
+                break
+            self.reactor.pause(now + .3)
+        waited = self.reactor.monotonic() - start
+        if waited > 1.:
+            self.slot_waits += 1
+            logging.info('kctrl_end: waited %.1f s for the sensor of %s, seen=%s', waited, slot, seen)
+            if seen and request[3] == 0x11 and request[4]:
+                self._overlap()
+        return seen
+
+    def _overlap(self):
+        # The stock slow pull has ended during the wait; without one under the
+        # CFS withdrawal the gears keep the filament (key849).
+        extruder = self._status('extruder')
+        if (extruder.get('can_extrude') is True and extruder.get('target', 0) >= 150
+                and abs(extruder['temperature'] - extruder['target']) <= 10 and self._head() is True):
+            toolhead = self.printer.lookup_object('toolhead')
+            toolhead.manual_move([None, None, None, toolhead.get_position()[3] - 15.], 2.)
+
+    @staticmethod
+    def _frame(response):
+        raw = response.get('#msg') if isinstance(response, dict) else response
+        return list(raw) if isinstance(raw, (bytes, bytearray, list)) else []
+
+    def _refusal(self, slot, request, response):
+        frame = self._frame(response)
+        return (request[3] == 0x11 and request[4] != 0 and len(frame) == 6
+                and frame[:5] == [0xF7, int(slot[1]), 3, 0x16, 0x11]
+                and crc8(frame[2:-1]) == frame[-1])
+
+    def _slots_view(self, request, response):
+        """A slot seen during this print still reads present to the stock module."""
+        if not request or len(request) != 5 or request[2:] != [0xFF, 8, SLOT_SENSORS]:
+            return response
+        frame = self._frame(response)
+        addr = request[0]
+        if len(frame) != 7 or frame[:5] != [0xF7, addr, 4, 0, 8] or crc8(frame[2:-1]) != frame[-1]:
+            return response
+        if not self.printing():
+            self.present[addr] = frame[5]
+            return response
+        mask = frame[5]
+        self.present[addr] = self.present.get(addr, 0) | mask
+        if self.reactor.monotonic() < self.refill_until and self._head() is False:
+            route = self._route()
+            if route is not None and int(route[1]) == addr:
+                self.present[addr] &= ~BITS[route[2]]
+        if self.present[addr] == mask:
+            return response
+        frame[5] = self.present[addr]
+        frame[-1] = crc8(frame[2:-1])
+        raw = response.get('#msg') if isinstance(response, dict) else response
+        changed = type(raw)(frame)
+        return dict(response, **{'#msg': changed}) if isinstance(response, dict) else changed
 
     def cmd_refill(self, gcmd):
         self.refill_until = self.reactor.monotonic() + REFILL_WINDOW
@@ -455,7 +629,7 @@ class KctrlEnd:
             return None
         try:
             answer = bus.cmd_send_data_with_response(
-                bytes((addr, 4, 0xFF, 8, position)), 2., False)
+                OwnRead((addr, 4, 0xFF, 8, position)), 2., False)
         except Exception:
             logging.exception('kctrl_end: CFS sensor read')
             return None
@@ -1138,6 +1312,7 @@ class KctrlEnd:
                 'physical_validation': False, 'revision': 'cfs-unstable-slot-v9',
                 'shield': self.shield, 'cfs_errors_masked': self.masked,
                 'stock_flush_refused': self.flush_refused,
+                'slot_waits': self.slot_waits, 'exchange': self.exchanging,
                 'rewinds_retried': self.refusals, 'relay_shield': self.refill is not None,
                 'swallow': self.swallow.last if self.swallow else None,
                 'wrapped': sorted(self.originals)}

@@ -167,3 +167,157 @@ def test_flicker_in_a_print_is_silent_and_later_swallows_nothing():
     assert after.said == ['K1 Control: capteur de T1B instable, avalement automatique suspendu']
     v8.send(after, (700, v8.OUT), (4, v8.IN))
     assert after.ran == [v8.RUN_B]
+
+
+# Colour changes: the two bus commands the board refuses on an empty slot.
+REWIND_B, LOAD_D = b'\x01\x05\xff\x11\x02\x01', b'\x01\x06\xff\x10\x08\x00\x00'
+OK = b'\xf7\x01\x03\x00\x11\xca'
+
+
+class Line(v7.Bus):
+    """The patched serial layer, the slot answers coming from a script."""
+    kctrl_exchange = None
+
+    def __init__(self, clock, slots, answers=()):
+        super().__init__()
+        self.clock, self.slots, self.answers, self.sent = clock, slots, list(answers), []
+
+    def send(self, frame, *args):
+        if frame[3] == 8:
+            self.masks[0] = self.slots(self.clock.now) if callable(self.slots) else self.slots
+            return super().cmd_send_data_with_response(frame, *args)
+        self.sent.append((self.clock.now, bytes(frame)))
+        return self.answers.pop(0) if self.answers else OK
+
+    def cmd_send_data_with_response(self, *args):
+        return self.kctrl_exchange(self.send, args, {}) if self.kctrl_exchange else self.send(*args)
+
+
+def change(slots, answers=(), hot=True, **kw):
+    clock = SimpleNamespace(now=0.)
+    bus = Line(clock, slots, answers)
+    end = v7.printing(bus, **kw)
+    end.removed, end.calm, end.present = set(), {}, {}
+    end.reactor = SimpleNamespace(monotonic=lambda: clock.now,
+                                  pause=lambda t: setattr(clock, 'now', t))
+    base, moves = end.printer.lookup_object, []
+    extra = {'toolhead': SimpleNamespace(get_position=lambda: [1., 2., 3., 100.],
+                                         manual_move=lambda p, v: moves.append((p, v))),
+             'extruder': SimpleNamespace(get_status=lambda t: {
+                 'can_extrude': hot, 'target': 195. if hot else 0., 'temperature': 195. if hot else 20.}),
+             'pause_resume': SimpleNamespace(get_status=lambda t: {'is_paused': False})}
+    end.printer = SimpleNamespace(is_shutdown=lambda: False,
+                                  lookup_object=lambda n, d=None: extra.get(n) or base(n, d))
+    bus.kctrl_exchange = end.exchange
+    return end, bus, moves, clock
+
+
+@pytest.mark.parametrize('request_', [REWIND_B, LOAD_D])
+def test_a_present_slot_costs_nothing(request_):
+    end, bus, moves, clock = change(0xE)
+    assert bus.cmd_send_data_with_response(request_, 150) is OK
+    assert bus.sent == [(0., request_)] and moves == [] and end.slot_waits == 0
+
+
+def test_a_rewind_waits_for_the_flicker_with_its_pull():
+    end, bus, moves, clock = change(lambda now: 0xE if now >= 45 else 0xC)
+    bus.cmd_send_data_with_response(REWIND_B, 150)
+    assert len(bus.sent) == 1 and 45 <= bus.sent[0][0] < 46
+    assert moves == [([None, None, None, 85.], 2.)] and end.slot_waits == 1
+
+
+def test_a_cold_wait_never_pulls():
+    end, bus, moves, clock = change(lambda now: 0xE if now >= 45 else 0xC, hot=False)
+    bus.cmd_send_data_with_response(REWIND_B, 150)
+    assert len(bus.sent) == 1 and moves == []
+
+
+def test_a_load_waits_without_any_move():
+    end, bus, moves, clock = change(lambda now: 0xF if now >= 20 else 7)
+    bus.cmd_send_data_with_response(LOAD_D, 90)
+    assert 20 <= bus.sent[0][0] < 21 and moves == []
+
+
+def test_a_refusal_slipping_through_is_asked_again():
+    end, bus, moves, clock = change(0xE, [ERR4, ERR4, OK])
+    assert bus.cmd_send_data_with_response(REWIND_B, 150) is OK and len(bus.sent) == 3
+
+
+def test_a_dead_slot_goes_to_the_stock_after_two_minutes():
+    end, bus, moves, clock = change(0xC, [ERR4])
+    bus.cmd_send_data_with_response(REWIND_B, 150)
+    assert len(bus.sent) == 1 and 120 <= bus.sent[0][0] < 121
+
+
+def test_the_owned_end_keeps_its_own_waits():
+    end, bus, moves, clock = change(0xC, [ERR4])
+    end.inflight = True
+    assert bus.cmd_send_data_with_response(REWIND_B, 150) is ERR4 and bus.sent[0][0] == 0.
+
+
+@pytest.mark.parametrize('raw', [b'\x01\x03\xff\x0a', b'\x01\x05\xff\x04\x02\x00',
+                                 b'\x01\x06\xff\x10\x08\x05\x00', b'\xfe\x05\x00\xa1\xfe\xfe', b''])
+def test_other_questions_pass_straight(raw):
+    end, bus, moves, clock = change(0)
+    if raw:
+        bus.cmd_send_data_with_response(raw, 1)
+        assert bus.sent == [(0., raw)] and bus.asked == []
+
+
+def test_a_failing_transport_is_raised_once():
+    end, bus, moves, clock = change(0xE)
+
+    def dead(*args):
+        raise RuntimeError('bus')
+    with pytest.raises(RuntimeError):
+        end.exchange(dead, (b'\x01\x03\xff\x0a',), {})
+
+
+SLOTS, TUBES = b'\x01\x04\xff\x08\x00', b'\x01\x04\xff\x08\x01'
+
+
+def test_the_stock_view_of_slots_is_steady_but_tubes_and_our_reads_are_not():
+    end, bus, moves, clock = change(lambda now: 0xE if now < 1 else 0x2)
+    assert bus.cmd_send_data_with_response(SLOTS, 1, False)[5] == 0xE
+    clock.now = 2.
+    seen = bus.cmd_send_data_with_response(SLOTS, 1, False)
+    assert seen == v7.answer(1, 0xE)
+    assert end._sensor_mask(1, 0) == 2 and bus.cmd_send_data_with_response(TUBES, 1, False)[5] == 2
+    # The relay: the spent slot B is dropped, C stays offered.
+    end2, bus2, _, clock2 = change(0xE, head=False)
+    bus2.cmd_send_data_with_response(SLOTS, 1, False)
+    end2.refill_until = 10.
+    assert bus2.cmd_send_data_with_response(SLOTS, 1, False)[5] == 0xC
+
+
+def test_idle_slots_do_not_vanish_during_a_print_and_are_told_after():
+    end, bus, moves, clock = change(0xE)
+    calm = v8.frame(0x15, 0x23, 0, 2, status=0)
+    end.filter_answer(calm)
+    assert end.filter_answer(v8.frame(0, 0, 2, 0)) == calm            # C flickers out
+    assert end.filter_answer(v8.frame(0, 0, 1, 0)) == calm            # and back
+    out_b = v8.frame(0, 2, 0, 0)
+    assert end.filter_answer(out_b) is out_b                          # engaged slot: the truth
+    both = end.filter_answer(v8.frame(0, 2, 0, 2))
+    assert both == v8.frame(0, 2, 0, 0) and end.removed == {'T1D'}
+    assert end.filter_answer(calm) is calm
+    end.printing = lambda: False
+    assert end.filter_answer(calm) == v8.frame(0, 0, 0, 2) and end.removed == set()
+    assert end.filter_answer(calm) is calm
+
+
+def test_a_false_alarm_inside_a_colour_change_is_masked():
+    end, bus, moves, clock = change(0xC, head=False)
+    assert end.filter_answer(v7.FALSE)[3] == 0
+
+
+def test_a_paused_empty_head_still_reaches_the_relay():
+    end, bus, moves, clock = change(0xC, head=False, state='paused', active=False, path='a.gcode')
+    assert end.filter_answer(v7.FALSE) is v7.FALSE
+
+
+def test_the_serial_layer_offers_both_hooks():
+    text = (ROOT / 'packages/k1-control-v1/cfs-unstable-slot-v9/serial_485.py').read_text(encoding='utf-8')
+    assert 'return self.kctrl_exchange(self.kctrl_send, args, kwargs)' in text
+    assert 'response = self.kctrl_filter(response)' in text
+    compile(text, 'serial_485.py', 'exec')
