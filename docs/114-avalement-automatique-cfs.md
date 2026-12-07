@@ -18,7 +18,14 @@ Date : 7 décembre 2026. Suite du document 113.
 `bus+flush`, chauffes à zéro. Retour arrière : README du paquet.
 Tests : `tests/test_cfs_auto_swallow_v8.py`, qui rejoue aussi V5 à V7.
 
+## Premiers essais et correction
+
+- [FAIT] B avalée seule à 17:14 (32 s), A à 17:15 (30 s).
+- [FAIT] Puis deux refus muets dus à la V8 : A remise dans les 120 s, D sortie
+  4,5 s seulement (seuil 6 s). Le CFS n'a pas reçu d'ordre, il n'est pas en cause.
+- [FAIT] `cfs-auto-swallow-v8.1` posée au repos à 17:19:49 : ces deux filtres
+  retirés, 4 essais par case en 10 min, T1A ignorée (décision de Thomas).
+
 ## Reste à voir
 
-Une vraie insertion : sortir une bobine plus de 10 s, la remettre, attendre
-une dizaine de secondes.
+Une insertion de D sous la V8.1.

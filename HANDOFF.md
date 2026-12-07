@@ -3,7 +3,7 @@
 ## 7 décembre, 17:08 - avalement automatique (V8 posée)
 
 Document 114, ADR-084. Point de reprise :
-1. lire dans le journal la première insertion (`kctrl_end.swallow`) ;
+1. V8.1 en service : lire l'insertion de D (`kctrl_end.swallow`) ;
 2. Thomas abandonne la case A : l'essai sur A ci-dessous n'est plus à faire ;
 3. proposé, non construit : en fin, attendre le retour du capteur de case.
 
