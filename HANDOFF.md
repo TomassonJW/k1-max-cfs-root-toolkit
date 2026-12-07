@@ -1,5 +1,14 @@
 # HANDOFF — index de reprise
 
+## 7 décembre, soir - capteurs de case CFS ignorés (V7 posée)
+
+Document 113, ADR-083. Point de reprise :
+1. essai de chargement puis de rembobinage sur A, qui se lit vide : bobine dans
+   A et buse nettoyée par Thomas ;
+2. relire la prochaine impression sur B : `kctrl_end.cfs_errors_masked`, aucune
+   pause, et la fin.
+Retour arrière : README du paquet.
+
 ## 7 décembre - fin V6 posée, T1B retiré, imprimante prête
 
 Document 112, ADR-082, paquet `end-false-runout-v6` (retour arrière dans son

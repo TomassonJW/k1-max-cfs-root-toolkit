@@ -1,5 +1,11 @@
 # STATE
 
+## 7 décembre, soir - capteurs de case CFS ignorés, posé (ADR-083)
+
+`cfs-slot-sensor-optional-v7` en service : en impression, tube et tête
+l'emportent sur la case ; en fin, une case lue vide garde le filament en tête.
+Lecture prouvée sur la machine. Pas encore vu en impression. Document 113.
+
 ## 7 décembre - fin d'impression et Klipper mort, corrigé et posé (ADR-082)
 
 Fausse « bobine vide » sur T1B en fin d'impression : vidage stock lancé, arrêt
