@@ -3,8 +3,8 @@
 ## 7 décembre, 17:08 - avalement automatique du filament, posé (ADR-084)
 
 La carte CFS signale l'insertion sans lancer son moteur ; `cfs-auto-swallow-v8`
-le lance à sa place. Pas encore vu sur une vraie insertion. A reste hors
-service (capteur mort). Document 114.
+le lance à sa place. Vu sur B à 17:14. V8.1 à 17:19 : deux
+filtres trop stricts retirés, A condamnée. À voir : D. Document 114.
 
 ## 7 décembre, soir - capteurs de case CFS ignorés, posé (ADR-083)
 

@@ -85,10 +85,26 @@ def test_second_cfs_and_slot_mask():
     assert end.ran == ['BOX_SET_PRE_LOADING ADDR=2 NUM=8 ACTION=RUN']
 
 
-def test_a_flicker_does_nothing():
+def test_a_quick_hand_is_served():
+    # Slot D, 17:15:59 to 17:16:04 on 7 December 2026: refused by the first V8.
     end = rest()
-    send(end, (0, OUT), (4, IN))
-    assert end.ran == [] and end.said == []
+    send(end, (0, frame(0, 0, 0, 2)), (4.5, frame(0, 0, 0, 1)))
+    assert end.ran == ['BOX_SET_PRE_LOADING ADDR=1 NUM=8 ACTION=RUN']
+
+
+def test_a_retry_is_served_at_once():
+    end = rest()
+    send(end, (0, IN))
+    send(end, (5, OUT), (9, IN))
+    assert end.ran == [RUN_B, RUN_B]
+
+
+def test_the_condemned_slot_never_runs():
+    end = rest(slots=0xF)
+    send(end, (0, frame(1, 0, 0, 0)))
+    assert end.ran == []
+    send(end, (0, frame(1, 0, 0, 0, addr=2)))
+    assert end.ran == ['BOX_SET_PRE_LOADING ADDR=2 NUM=1 ACTION=RUN']
 
 
 def test_removed_again_before_the_delay():
@@ -103,13 +119,14 @@ def test_a_board_that_preloads_itself_is_left_alone():
     assert end.ran == []
 
 
-def test_cooldown_stops_a_loop():
+def test_a_flickering_sensor_is_bounded_and_told():
     end = rest()
-    send(end, (0, IN))
-    send(end, (10, OUT), (20, IN))
-    assert end.ran == [RUN_B]
-    send(end, (100, OUT), (20, IN))
-    assert end.ran == [RUN_B, RUN_B]
+    for _ in range(6):
+        send(end, (4, OUT), (4, IN))
+    assert end.ran == [RUN_B] * 4
+    assert end.said[-1] == 'K1 Control: T1B insere, pas avale (4 essais en 10 min, capteur suspect)'
+    send(end, (600, OUT), (4, IN))
+    assert end.ran == [RUN_B] * 5
 
 
 def test_a_board_that_did_not_turn_says_so():

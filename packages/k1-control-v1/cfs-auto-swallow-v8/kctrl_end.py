@@ -88,16 +88,19 @@ def crc8(data):
 class Swallow:
     """Runs the stock preload of a slot whose insertion the CFS just reported.
 
-    State poll, status 0x30: one byte per slot, 1 inserted, 2 removed. A slot
-    out for less than OUT_SECONDS is a flicker of its sensor, not a spool.
+    State poll, status 0x30: one byte per slot, 1 inserted, 2 removed. A quick
+    re-insertion counts: on 7 December 2026 a hand took 4.5 s. A flickering
+    sensor is bounded by LIMIT runs per WINDOW instead.
     """
-    OUT_SECONDS = 6.
     DELAY = 5.
-    COOLDOWN = 120.
+    LIMIT = 4
+    WINDOW = 600.
+    # Dead slot sensor, abandoned by Thomas on 7 December 2026.
+    CONDEMNED = ('T1A',)
 
     def __init__(self, end):
         self.end = end
-        self.out, self.done, self.pending = {}, {}, {}
+        self.done, self.pending = {}, {}
         self.last = ''
 
     def note(self, raw):
@@ -117,13 +120,9 @@ class Swallow:
         for letter, event in zip('ABCD', frame[5:9]):
             slot = 'T%d%s' % (frame[1], letter)
             if event == 2:
-                self.out.setdefault(slot, now)
                 self.pending.pop(slot, None)
             elif event == 1:
-                out = self.out.pop(slot, None)
-                if out is not None and now - out < self.OUT_SECONDS:
-                    continue
-                if now - self.done.get(slot, -self.COOLDOWN) < self.COOLDOWN or slot in self.pending:
+                if slot in self.CONDEMNED or slot in self.pending:
                     continue
                 self.pending[slot] = token = object()
                 self.end.reactor.register_callback(
@@ -131,6 +130,10 @@ class Swallow:
 
     def refusal(self, slot):
         end = self.end
+        now = end.reactor.monotonic()
+        self.done[slot] = [t for t in self.done.get(slot, ()) if now - t < self.WINDOW]
+        if len(self.done[slot]) >= self.LIMIT:
+            return '%d essais en %d min, capteur suspect' % (self.LIMIT, self.WINDOW / 60)
         state = end._status('print_stats').get('state')
         if (end.inflight or end.phase in ACTIVE or state in ('printing', 'paused')
                 or end.printer.lookup_object('virtual_sdcard').is_active()):
@@ -161,7 +164,7 @@ class Swallow:
                     text = 'K1 Control: %s insere, pas avale (%s)' % (slot, why)
                 else:
                     start = end.reactor.monotonic()
-                    self.done[slot] = start
+                    self.done[slot].append(start)
                     end.gcode.run_script_from_command(
                         'BOX_SET_PRE_LOADING ADDR=%s NUM=%d ACTION=RUN' % (slot[1], BITS[slot[2]]))
                     # The board answers at once when it did not turn (document 114).
@@ -1021,7 +1024,7 @@ class KctrlEnd:
                 'retained': bool(self.run and self.run.get('retained')),
                 'auto_refill_saved': self.refill_saved,
                 'auto_refill_restore_pending': self.refill_pending,
-                'physical_validation': False, 'revision': 'cfs-auto-swallow-v8',
+                'physical_validation': False, 'revision': 'cfs-auto-swallow-v8.1',
                 'shield': self.shield, 'cfs_errors_masked': self.masked,
                 'stock_flush_refused': self.flush_refused,
                 'swallow': self.swallow.last if self.swallow else None,
