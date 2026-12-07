@@ -25,7 +25,8 @@ La fin V6 (ADR-082, document 112) remplace la V5 depuis le 7 décembre 2026 :
 hors impression, elle filtre la fausse « bobine vide » et refuse ce vidage. La V7
 (ADR-083, document 113) fait de même en impression quand tête et tube voient
 le filament ; une fin sur case lue vide garde le filament en tête. La V8
-(ADR-084, document 114) avale seule un filament inséré au repos.
+(ADR-084, document 114) avale seule un filament inséré au repos. La V9
+(ADR-085, document 115) attend un capteur de case instable, 300 s au plus.
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 
