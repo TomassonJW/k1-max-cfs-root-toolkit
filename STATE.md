@@ -1,11 +1,17 @@
 # STATE
 
+## 8 décembre, midi - boutons REMBOBINER et DEBLOQUER posés, case A rétablie
+
+`cfs-buttons-v1` et `CONDEMNED` vide en service, boutons dans Mainsail, groupe
+Bobines. Essayés tête et tubes vides : réponses justes, aucun effet. Pas encore vu :
+REMBOBINER avec un filament en tête. Document 116.
+
 ## 8 décembre, 11:24 - fichiers de test Creality plus recopiés
 
 `/etc/init.d/S55klipper_service` les recopiait à chaque démarrage de Klipper.
 Il ne le fait plus que si `/usr/data/k1-control-v1/demo-gcodes` existe. Original :
-`/usr/data/k1-control-v1/backups/no-demo-gcodes-v1/`. Pas encore vu au redémarrage.
-À poser au repos : case A de nouveau avalée (`CONDEMNED` vide, PR 121).
+`/usr/data/k1-control-v1/backups/no-demo-gcodes-v1/`. Vérifié au redémarrage
+suivant : ils ne reviennent pas.
 
 ## 8 décembre, 10:57 - CFS bloqué par un avalement raté, corrigé (V9.1)
 

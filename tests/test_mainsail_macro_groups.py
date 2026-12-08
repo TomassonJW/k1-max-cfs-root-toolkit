@@ -109,7 +109,7 @@ def test_every_macro_is_defined_with_this_exact_case_in_the_packages():
         text = cfg.read_text(encoding='utf-8', errors='replace')
         defined.update(re.findall(r'^\[gcode_macro (\S+)\]', text, re.MULTILINE))
     assert [macro for macro in GROUP_MACROS if macro not in defined] == []
-    assert len(GROUP_MACROS) == len(set(GROUP_MACROS)) == 11
+    assert len(GROUP_MACROS) == len(set(GROUP_MACROS)) == 13
 
 
 def test_groups_hold_the_fields_mainsail_settings_page_stores():
@@ -141,7 +141,7 @@ def test_only_the_slot_list_stays_on_screen_while_printing():
 def test_orange_marks_the_buttons_that_heat_home_or_probe():
     orange = {macro for group in mg.GROUPS for macro, color, _ in group[4] if color == 'warning'}
     assert orange == {'KCTRL_MESH_CALIBRATE', 'KCTRL_BED_SCREWS', 'KCTRL_SCREWS_ONLY',
-                      'KCTRL_Z_REPEAT'}
+                      'KCTRL_Z_REPEAT', 'REMBOBINER'}
 
 
 def test_nothing_stored_writes_only_the_macros_key():
@@ -255,7 +255,7 @@ def test_dry_run_writes_nothing_even_during_a_print():
     code, lines = run(fake, 'dry-run')
     assert code == 0 and fake.calls == []
     assert lines[0] == 'print_stats printing; 3 keys to write'
-    assert lines[1] == 'write macros: mode expert, 3 groups (Bobines 3, Plateau 5, Réglages 3)'
+    assert lines[1] == 'write macros: mode expert, 3 groups (Bobines 5, Plateau 5, Réglages 3)'
 
 
 @pytest.mark.parametrize('objects', [

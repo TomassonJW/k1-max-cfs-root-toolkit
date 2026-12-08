@@ -33,6 +33,8 @@ GROUPS = [
         ('KCTRL_SLOTS', 'group', ALWAYS),
         ('KCTRL_SLOT', 'group', STANDBY),
         ('KCTRL_FILAMENT', 'group', STANDBY),
+        ('REMBOBINER', 'warning', STANDBY),
+        ('DEBLOQUER', 'group', STANDBY),
     ]),
     ('4fde55fb-10e1-49d4-9028-2be5604a499a', 'Plateau', 'secondary', STANDBY, [
         ('KCTRL_MESH_CALIBRATE', 'warning', STANDBY),

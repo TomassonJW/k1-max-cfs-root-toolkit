@@ -1,5 +1,10 @@
 # HANDOFF — index de reprise
 
+## 8 décembre, midi - boutons CFS posés
+
+Document 116. Point de reprise : relire le premier REMBOBINER avec filament en tête
+(`kctrl_buttons.last`) et la première insertion dans la case A.
+
 ## 8 décembre, 10:57 - V9.1 posée
 
 Document 115. Point de reprise :
