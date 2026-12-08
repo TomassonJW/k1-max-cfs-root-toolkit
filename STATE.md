@@ -1,5 +1,12 @@
 # STATE
 
+## 8 décembre, après-midi - gestion rapide des bobines, prête, pas posée
+
+Page Bobines : cases à cocher, archivage, suppression et copies neuves, une ou
+plusieurs à la fois. Essayée au labo, navigateur et mobile. À poser après
+l'impression Meeples lancée par Thomas : `spool-manager-install-v1/pose-gestion-rapide.sh`.
+Document 117.
+
 ## 8 décembre, midi - boutons REMBOBINER et DEBLOQUER posés, case A rétablie
 
 `cfs-buttons-v1` et `CONDEMNED` vide en service, boutons dans Mainsail, groupe

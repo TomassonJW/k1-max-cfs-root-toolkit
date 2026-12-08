@@ -18,7 +18,7 @@
       "destination": "/usr/data/k1-control-v1/current/moonraker/moonraker/moonraker/components/kctrl_spools_model.py",
       "before_sha256": null,
       "installed_sha256": "202503bc2210ba797fa2205300d52d940508c763f4843b673704cab64526a001",
-      "sha256": "42588732ade49a0859d8cd8e4136047aa0532ab75de0e5e51c571e626321590b",
+      "sha256": "8b0c13f9eb582e608408ca90efb32776740f2d254586b6e1786a7d4326e7ff46",
       "mode": "0644"
     },
     {
@@ -42,7 +42,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/styles.css",
       "before_sha256": "fc20dcef4e4c0c1eee0f9a301de8d8b295fa795088df57e7534e8a58ea3abaa8",
       "installed_sha256": "80c26e024e3b0c940bdd4c2651dec228d2dacda37b47271b82c4857260f2bad5",
-      "sha256": "80c26e024e3b0c940bdd4c2651dec228d2dacda37b47271b82c4857260f2bad5",
+      "sha256": "a2e4fbff975caf52e463e3ab9b2de6c3cc59c9edd69d88577dc8e68bc292190a",
       "mode": "0644"
     },
     {
@@ -74,7 +74,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/spools.js",
       "before_sha256": null,
       "installed_sha256": "60711eada60f472d2e18d8b20342d193ffcbeaae1e0c475eace77b8d1f0725cc",
-      "sha256": "60711eada60f472d2e18d8b20342d193ffcbeaae1e0c475eace77b8d1f0725cc",
+      "sha256": "9809b7eab65f5eca4a691cf51f8cb8d6186cf55e9dc233fd356a3f71cc7cab20",
       "mode": "0644"
     },
     {
