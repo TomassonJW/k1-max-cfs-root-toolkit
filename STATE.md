@@ -1,10 +1,17 @@
 # STATE
 
-## 8 décembre, après-midi - gestion rapide des bobines, prête, pas posée
+## 8 décembre, 16:56 - rembobinage final raté, V9.2 posée
+
+Impression Meeples finie ; rembobinage final de T1C raté à 16:50:55 (`key849`).
+V9.2 et boutons corrigés posés : le rembobinage refusé est réessayé. Après le
+redémarrage, T1C rembobiné sans commande ; tubes vides. La nouvelle reprise à
+chaud n'a pas encore été vue sur la machine. Document 115.
+
+## 8 décembre, après-midi - gestion rapide des bobines, posée à 16:55
 
 Page Bobines : cases à cocher, archivage, suppression et copies neuves, une ou
-plusieurs à la fois. Essayée au labo, navigateur et mobile. À poser après
-l'impression Meeples lancée par Thomas : `spool-manager-install-v1/pose-gestion-rapide.sh`.
+plusieurs à la fois. Essayée au labo, navigateur et mobile. Posée au repos par
+`spool-manager-install-v1/pose-gestion-rapide.sh`.
 Document 117.
 
 ## 8 décembre, midi - boutons REMBOBINER et DEBLOQUER posés, case A rétablie

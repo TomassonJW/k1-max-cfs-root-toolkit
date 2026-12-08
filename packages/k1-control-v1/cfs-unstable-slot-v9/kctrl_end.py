@@ -224,6 +224,7 @@ class ClearTube:
         self.end = end
         self.busy, self.next, self.tries, self.cleared = {}, {}, {}, {}
         self.look, self.sighted = {}, {}
+        self.asked = None
         self.pending = set()
         self.last, self.count = '', 0
 
@@ -271,7 +272,12 @@ class ClearTube:
         state = end._status('print_stats').get('state')
         if (end.inflight or end.phase in ACTIVE or state in ('printing', 'paused')
                 or end.printer.lookup_object('virtual_sdcard').is_active()
-                or end._head() or end._route() is not None):
+                or end._head()):
+            return None
+        # A failed end leaves its route engaged (key849, 8 December 2026, 16:50).
+        route = end._route()
+        failed = end.run.get('route') if end.phase == 'failed' and end.run else None
+        if route is not None and route not in (failed, self.asked):
             return None
         for number in range(1, end.boxes + 1):
             mask = end._sensor_mask(number, TUBES)
@@ -280,9 +286,25 @@ class ClearTube:
             if number == addr:
                 mine = mask
         for letter, bit in BITS.items():
-            if mine == bit:
-                return 'T%d%s' % (addr, letter)
+            slot = 'T%d%s' % (addr, letter)
+            if mine == bit and route in (None, slot):
+                return slot
         return None
+
+    def _release(self, addr):
+        """True when the tube is empty: the host route then goes with it."""
+        end = self.end
+        if end._sensor_mask(addr, TUBES) != 0:
+            return False
+        route = end._route()
+        if route is not None and int(route[1]) == addr and not end._head():
+            # Same bookkeeping as the owned end; no frame, no motor.
+            action = end.printer.lookup_object('box').box_action
+            action.box_save.last_cmd_tmp = action.box_save.last_cmd
+            action.update_filament_pos(route, None)
+            action.box_save.last_cmd = None
+            end._restore_auto_refill()
+        return True
 
     def pause(self, seconds):
         self.end.reactor.pause(self.end.reactor.monotonic() + seconds)
@@ -375,7 +397,7 @@ class ClearTube:
         script('BOX_SET_BOX_MODE ADDR=%d MODE=IDLE NUM=0' % addr)
         for pull in range(self.PULLS + 1):
             if self.stuck(addr) != slot:
-                return end._sensor_mask(addr, TUBES) == 0
+                return self._release(addr)
             mask = end._sensor_mask(addr, SLOT_SENSORS)
             if mask is not None and mask & bit:
                 script('BOX_RETRUDE_PROCESS ADDR=%d NUM=%s TRIGGER=MATERIAL' % (addr, slot[2]))
@@ -386,7 +408,7 @@ class ClearTube:
                     self.pause(1.)
                 finally:
                     script(motor % 'STOP')
-        return end._sensor_mask(addr, TUBES) == 0
+        return self._release(addr)
 
 
 class EndRefused(Exception):
@@ -625,14 +647,22 @@ class KctrlEnd:
             return response
 
     def _refused_rewind(self, raw):
-        """RETRUDE_ERR4 (f7 addr 03 16 11 crc) to the owned rewind, as an OK."""
+        """RETRUDE_ERR4 or ERR7 (f7 addr 03 16|1a 11 crc) to the owned rewind, as an OK.
+
+        ERR7 (key849, filament still in the tube) came once on 8 December 2026
+        on a sequence that worked in 13 s the same morning: asked again too.
+        """
         if self.phase != 'rewinding' or not self.run or not self.run.get('route'):
             return None
         frame = list(raw)
-        if (frame[:5] != [0xF7, int(self.run['route'][1]), 3, 0x16, 0x11] or len(frame) != 6
+        if (len(frame) != 6 or frame[:3] != [0xF7, int(self.run['route'][1]), 3]
+                or frame[3] not in (0x16, 0x1A) or frame[4] != 0x11
                 or crc8(frame[2:-1]) != frame[-1]):
             return None
         self.rewind_refused = True
+        if frame[3] == 0x1A and self.run.get('deadline') is not None:
+            # 40 s of motor, where a refusal turns none.
+            self.run['deadline'] += 60.
         self.refusals += 1
         frame[3] = 0
         frame[-1] = crc8(frame[2:-1])
@@ -711,6 +741,8 @@ class KctrlEnd:
                 self.refusals += 1
                 if not self._hold(slot, request):
                     break
+                if self._frame(response)[3] == 0x1A:
+                    self._overlap()
                 response = send(*args, **kwargs)
             return self._slots_view(request, response)
         except Exception:
@@ -770,7 +802,8 @@ class KctrlEnd:
     def _refusal(self, slot, request, response):
         frame = self._frame(response)
         return (request[3] == 0x11 and request[4] != 0 and len(frame) == 6
-                and frame[:5] == [0xF7, int(slot[1]), 3, 0x16, 0x11]
+                and frame[:3] == [0xF7, int(slot[1]), 3] and frame[3] in (0x16, 0x1A)
+                and frame[4] == 0x11
                 and crc8(frame[2:-1]) == frame[-1])
 
     def _slots_view(self, request, response):
@@ -1503,7 +1536,7 @@ class KctrlEnd:
                 'retained': bool(self.run and self.run.get('retained')),
                 'auto_refill_saved': self.refill_saved,
                 'auto_refill_restore_pending': self.refill_pending,
-                'physical_validation': False, 'revision': 'cfs-unstable-slot-v9.1',
+                'physical_validation': False, 'revision': 'cfs-unstable-slot-v9.2',
                 'shield': self.shield, 'cfs_errors_masked': self.masked,
                 'stock_flush_refused': self.flush_refused,
                 'slot_waits': self.slot_waits, 'exchange': self.exchanging,

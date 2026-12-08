@@ -511,3 +511,60 @@ def test_slot_a_is_swallowed_again():
     end = v8.rest(slots=0xF)
     v8.send(end, (0, v8.frame(1, 0, 0, 0)))
     assert end.ran == ['BOX_SET_PRE_LOADING ADDR=1 NUM=1 ACTION=RUN']
+
+
+# 8 December 2026, 16:50: key849 at the end of a good print.
+ERR7 = bytes.fromhex('f701031a111f')
+
+
+def test_recorded_key849_has_a_valid_crc():
+    assert END.crc8(ERR7[2:-1]) == ERR7[-1]
+
+
+def test_a_rewind_that_stays_in_the_tube_is_asked_again(monkeypatch):
+    monkeypatch.setitem(globals(), 'ERR4', ERR7)
+    p, c = job(0xE, 2)
+    v5.base.finish(p, c)
+    assert c.phase == 'complete' and not c.failure
+    assert p.gcode.scripts.count('REFUSED') == 2 and p.gcode.scripts.count(v5.REWIND) == 1
+
+
+def test_each_key849_gives_the_end_time_for_the_next():
+    p, c = job(0xE)
+    c.phase, c.run = 'rewinding', {'route': 'T1B', 'deadline': 100.}
+    assert c.filter_answer(ERR7)[3] == 0 and c.run['deadline'] == 160. and c.rewind_refused
+
+
+def test_a_key849_in_a_tool_change_pulls_and_asks_again():
+    end, bus, moves, clock = change(0xE, [ERR7, OK])
+    assert bus.cmd_send_data_with_response(REWIND_B, 150) is OK and len(bus.sent) == 2
+    assert moves == [([None, None, None, 85.], 2.)]
+
+
+def failed_end(phase='failed', route='T1B'):
+    end = stuck_tube(slots=0xE, route='B')
+    end.phase, end.run = phase, {'route': route}
+    booked = []
+    lookup = end.printer.lookup_object
+    action = SimpleNamespace(box_save=SimpleNamespace(last_cmd='T2', last_cmd_tmp=None),
+                                     update_filament_pos=lambda *a: booked.append(a))
+    end.printer.lookup_object = lambda name, default=None: (
+        SimpleNamespace(get_status=lookup(name).get_status, box_action=action) if name == 'box'
+        else lookup(name, default))
+    end.refills = []
+    end._restore_auto_refill = lambda: end.refills.append(1)
+    return end, booked
+
+
+def test_a_failed_end_is_finished_alone():
+    end, booked = failed_end()
+    drive(end, (0, ERR5))
+    assert end.ran[-1] == REWIND_STUCK and booked == [('T1B', None)] and end.refills == [1]
+    assert end.said == ['K1 Control: T1B etait reste dans le tube, rembobine']
+
+
+@pytest.mark.parametrize('kw', [{'phase': 'complete'}, {'route': 'T1C'}])
+def test_another_route_is_never_touched(kw):
+    end, booked = failed_end(**kw)
+    drive(end, (0, ERR5))
+    assert end.ran == [] and booked == []

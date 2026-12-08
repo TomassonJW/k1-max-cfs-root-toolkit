@@ -119,7 +119,12 @@ class KctrlButtons:
             self._from_tube(end, engaged[0])
 
     def _from_tube(self, end, slot):
-        done = end.clearer.clear(int(slot[1]), slot)
+        # An end that failed leaves its route engaged: this press says it may go.
+        end.clearer.asked = slot
+        try:
+            done = end.clearer.clear(int(slot[1]), slot)
+        finally:
+            end.clearer.asked = None
         self._settled(end, slot)
         if done:
             self._say('%s rembobine, tube vide' % slot)
