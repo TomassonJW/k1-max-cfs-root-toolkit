@@ -45,6 +45,9 @@ DIAMETER = 1.75
 PRINTS_KEPT = 20
 UNASSIGNED_KEPT = 50
 CANDIDATES_SHOWN = 8
+# One click on several spools: what it may touch, and create.
+BATCH_LIMIT = 100
+COPIES_LIMIT = 50
 NAME_LIMIT = 80
 NOTES_LIMIT = 500
 # The firmware writes -1 in an empty slot; T3 and T4, absent, publish None.
@@ -1269,6 +1272,57 @@ def _restore(library, params, context):
     return [_event("etat", spool=spool["id"], state="stock", detail="remise en stock")], {"id": spool["id"]}
 
 
+def _ids(params):
+    idents = params.get("ids")
+    if (not isinstance(idents, list) or not idents or len(idents) > BATCH_LIMIT
+            or not all(isinstance(ident, str) for ident in idents) or len(set(idents)) != len(idents)):
+        raise ModelError("liste de bobines attendue, %d au plus" % BATCH_LIMIT)
+    return idents
+
+
+def _delete_spool(library, params, context):
+    """Gone for good; its number is never given again, the journal keeps its lines."""
+    _only(params, ("id",))
+    spool = _record(library, "spools", params)
+    if spool["state"] == "cfs":
+        raise ModelError("%s est au CFS en %s : l'archiver ou la retirer d'abord"
+                         % (label(spool["id"]), spool["slot"]))
+    del library["spools"][spool["id"]]
+    return [_event("bobine", spool=spool["id"], change="supprimée",
+                   filament=spool["filament"])], {"id": spool["id"]}
+
+
+def _several(action):
+    """`action` on every spool of `ids`: all of them, or none."""
+    def run(library, params, context):
+        _only(params, ("ids",))
+        idents = _ids(params)
+        events = []
+        for ident in idents:
+            events.extend(action(library, {"id": ident}, context)[0])
+        return events, {"ids": idents}
+    return run
+
+
+def _duplicate_spools(library, params, context):
+    """`count` new spools like each of `ids`, full, in stock where it is kept."""
+    _only(params, ("ids", "count"))
+    idents = _ids(params)
+    count = _number(params, "count", 1, COPIES_LIMIT, default=1)
+    if count != int(count) or count * len(idents) > COPIES_LIMIT:
+        raise ModelError("%d bobines neuves au plus à la fois" % COPIES_LIMIT)
+    events, created = [], []
+    for ident in idents:
+        source = _record(library, "spools", {"id": ident})
+        for _ in range(int(count)):
+            made, result = _create_spool(library, {
+                "filament": source["filament"], "empty_spool": source["empty_spool"],
+                "initial_net_g": source["initial_net_g"], "place": source["place"]}, context)
+            events.extend(made)
+            created.append(result["id"])
+    return events, {"ids": created}
+
+
 def _adopt_cfs(library, params, context):
     """The CFS is right: the spool takes the material and colour the slot shows.
 
@@ -1554,6 +1608,10 @@ ACTIONS = {
     "finish": (_archive("terminee"), False),
     "discard": (_archive("jetee"), False),
     "restore": (_restore, False),
+    "finish_spools": (_several(_archive("terminee")), False),
+    "restore_spools": (_several(_restore), False),
+    "delete_spools": (_several(_delete_spool), False),
+    "duplicate_spools": (_duplicate_spools, False),
     "adopt_cfs": (_adopt_cfs, False),
     "assign_segment": (_assign_segment, False),
     "dismiss_segment": (_dismiss_segment, False),

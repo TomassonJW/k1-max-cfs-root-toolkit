@@ -109,7 +109,7 @@ export function mountManager(root, options) {
     tares: null, taresError: "", taresLoading: false, tareQuery: "",
     journal: null, journalRevision: -1, journalKey: "", journalAt: 0, journalError: "", journalLoading: false,
     open: false, tab: "cfs", sheet: null, busy: "", form: "compact",
-    filters: { scope: "rangees", text: "", material: "", colour: "", place: "" }, journalFilter: "", showFiches: false, choices: {},
+    filters: { scope: "rangees", text: "", material: "", colour: "", place: "" }, journalFilter: "", showFiches: false, choices: {}, selected: new Set(), copies: "1",
     signature: "", toastTimer: 0, fullWidth: 0, placed: "", refs: {}, resetScroll: false, liveKey: "",
   };
   function h(tag, attrs, ...children) {
@@ -940,6 +940,7 @@ export function mountManager(root, options) {
         facet("colour", "toutes couleurs", facets.colours.map((c) => [c.key, c.name])),
         facets.places.length ? facet("place", "tous lieux", facets.places.map((p) => [p, p])) : null,
         btn("Nouvelle bobine", () => openSheet(newSpoolSheet("")), { primary: true, nav: true, ref: "new-spool" })),
+      h("div", { class: "spools-bulk", ref: "stock-bulk" }),
       h("div", { class: "spools-list", ref: "stock-list" }),
       h("section", { class: "spools-fiches" },
         h("div", { class: "spools-toggle-row" },
@@ -955,6 +956,10 @@ export function mountManager(root, options) {
     if (!node || !app.status) return;
     const filters = app.filters;
     const list = filterStock(app.status.spools, app.status.filaments, filters);
+    // Only what is on screen can stay ticked: no click reaches a hidden spool.
+    const listed = new Set(list.map((spool) => spool.id));
+    for (const id of app.selected) if (!listed.has(id)) app.selected.delete(id);
+    renderBulk(list);
     if (list.length) { fill(node, list.map((spool) => stockRow(spool))); return; }
     const filtered = String(filters.text || "").trim() || filters.material || filters.colour || filters.place;
     let text = "Aucune bobine en stock : « Nouvelle bobine » en crée une.";
@@ -966,18 +971,84 @@ export function mountManager(root, options) {
   function stockRow(spool) {
     const fiche = ficheOf(spool.filament);
     const remaining = spool.remaining;
-    return h("button", { class: "spools-row", type: "button", ref: "row-" + spool.id, onclick: () => openSheet(makeSheet("spool", spool.id)) },
-      swatch(fiche ? colourKey(fiche.colour || "") : "", "is-mini"),
-      h("span", { class: "spools-row-main" }, h("strong", null, spoolLabel(spool)),
-        h("span", { class: "spools-sub" }, [ficheLine(fiche), whereText(spool)].filter(Boolean).join(" · "))),
-      h("span", { class: "spools-remain" + (remaining && remaining.exhausted ? " is-warn" : spool.low ? " is-low" : "") }, remainingText(remaining)));
+    const id = spool.id, ticked = app.selected.has(id);
+    return h("div", { class: "spools-line" + (ticked ? " is-ticked" : "") },
+      h("label", { class: "spools-tick" }, h("input", { type: "checkbox", ref: "tick-" + id, checked: ticked, "aria-label": "Choisir " + labelOf(id),
+        onchange: (event) => { if (event.target.checked) app.selected.add(id); else app.selected.delete(id); reselect(); } })),
+      h("button", { class: "spools-row", type: "button", ref: "row-" + id, onclick: () => openSheet(makeSheet("spool", id)) },
+        swatch(fiche ? colourKey(fiche.colour || "") : "", "is-mini"),
+        h("span", { class: "spools-row-main" }, h("strong", null, spoolLabel(spool)),
+          h("span", { class: "spools-sub" }, [ficheLine(fiche), whereText(spool)].filter(Boolean).join(" · "))),
+        h("span", { class: "spools-remain" + (remaining && remaining.exhausted ? " is-warn" : spool.low ? " is-low" : "") }, remainingText(remaining))),
+      h("span", { class: "spools-line-actions" },
+        btn("+1 neuve", () => duplicate([id], 1), { ghost: true, ref: "dup-" + id, busy: "dup:" + id, title: "Ajouter au stock une bobine neuve identique" }),
+        ARCHIVED.includes(spool.state) ? null
+          : btn("Archiver", () => finishSpools([id]), { ghost: true, ref: "finish-" + id, title: "Épuisée : la sortir du stock, elle reste dans l'historique" }),
+        spool.state === "cfs" ? null
+          : btn("Supprimer", () => deleteSpools([id]), { ghost: true, danger: true, ref: "delete-" + id, title: "La supprimer définitivement" })));
+  }
+  function reselect() { const focus = rememberFocus(); renderStockList(); restoreFocus(focus); }
+  function renderBulk(list) {
+    const node = app.refs["stock-bulk"];
+    if (!node) return;
+    node.hidden = !list.length;
+    const archived = app.filters.scope === "archivees";
+    const empties = archived ? [] : list.filter((spool) => nearlyEmpty(spool.remaining));
+    const ids = list.map((spool) => spool.id).filter((id) => app.selected.has(id));
+    const all = h("input", { type: "checkbox", ref: "tick-all", checked: ids.length === list.length && ids.length > 0,
+      onchange: (event) => { app.selected = new Set(event.target.checked ? list.map((spool) => spool.id) : []); reselect(); } });
+    all.indeterminate = ids.length > 0 && ids.length < list.length;
+    fill(node, h("label", { class: "spools-tick is-all" }, all, ids.length ? count(ids.length, "choisie", "choisies") : "Tout choisir"),
+      empties.length && !ids.length ? btn("Choisir les épuisées (" + empties.length + ")", () => { app.selected = new Set(empties.map((spool) => spool.id)); reselect(); },
+        { nav: true, ghost: true, ref: "tick-empties" }) : null,
+      ids.length ? [
+        archived ? btn("Remettre en stock", () => restoreSpools(ids), { ref: "bulk-restore", busy: "restore" })
+          : btn("Archiver", () => finishSpools(ids), { primary: true, ref: "bulk-finish", busy: "finish" }),
+        btn("Supprimer", () => deleteSpools(ids), { danger: true, ref: "bulk-delete", busy: "delete" }),
+        h("span", { class: "spools-copies" },
+          h("input", { class: "spools-input", type: "number", min: 1, max: 50, step: 1, ref: "bulk-copies", value: app.copies, "aria-label": "Nombre de bobines neuves",
+            oninput: (event) => { app.copies = event.target.value; } }),
+          btn(ids.length > 1 ? "+ neuves de chaque" : "+ neuves identiques", () => duplicate(ids, Number(app.copies)), { ref: "bulk-dup", busy: "dup:" + ids.join() })),
+      ] : null);
+  }
+  function named(ids) { return usersText(ids.map(labelOf)); }
+  async function duplicate(ids, copies, section) {
+    if (!Number.isInteger(copies) || copies < 1 || copies * ids.length > 50) { toast("De 1 à 50 bobines neuves à la fois."); return; }
+    if (copies * ids.length > 10 && !ask("Créer " + copies * ids.length + " bobines neuves ?")) return;
+    const reply = await act("duplicate_spools", { ids, count: copies }, { busy: "dup:" + ids.join(), section });
+    if (!reply) return;
+    app.selected.clear(); app.copies = "1";
+    const made = (reply.result && reply.result.ids) || [];
+    toast(named(made) + (made.length > 1 ? " neuves ajoutées au stock." : " neuve ajoutée au stock."), true);
+    reselect();
+  }
+  async function finishSpools(ids) {
+    if (!ask("Archiver " + named(ids) + " ? " + (ids.length > 1 ? "Elles sortent" : "Elle sort") + " du CFS et du stock, l'historique reste.")) return;
+    const reply = await act("finish_spools", { ids }, { busy: "finish" });
+    if (!reply) return;
+    toast(named(ids) + (ids.length > 1 ? " archivées." : " archivée."), true);
+  }
+  async function restoreSpools(ids) {
+    const reply = await act("restore_spools", { ids }, { busy: "restore" });
+    if (reply) toast(named(ids) + (ids.length > 1 ? " remises en stock." : " remise en stock."), true);
+  }
+  async function deleteSpools(ids, opts) {
+    const names = named(ids);
+    if (!ask("Supprimer définitivement " + names + " ? " + (ids.length > 1 ? "Elles ne pourront" : "Elle ne pourra") + " pas revenir.")) return;
+    const reply = await act("delete_spools", { ids }, Object.assign({ busy: "delete" }, opts));
+    if (reply) toast(names + (ids.length > 1 ? " supprimées." : " supprimée."), true);
   }
   function ficheRow(id, fiche) {
     const users = usersOf(app.status.spools, "filament", id);
-    return h("button", { class: "spools-row", type: "button", ref: "fiche-" + id, onclick: () => openSheet(makeSheet("fiche", id)) },
-      swatch(colourKey(fiche.colour || ""), "is-mini"),
-      h("span", { class: "spools-row-main" }, h("strong", null, ficheName(fiche)),
-        h("span", { class: "spools-sub" }, [ficheLine(fiche), users.length ? usersText(users) : "inutilisée"].filter(Boolean).join(" · "))));
+    // The last spool made from it says the net and the empty spool of the next.
+    const last = app.status.spools.filter((spool) => spool && spool.filament === id).sort((a, b) => b.created - a.created || (a.id < b.id ? 1 : -1))[0];
+    return h("div", { class: "spools-line" },
+      h("button", { class: "spools-row", type: "button", ref: "fiche-" + id, onclick: () => openSheet(makeSheet("fiche", id)) },
+        swatch(colourKey(fiche.colour || ""), "is-mini"),
+        h("span", { class: "spools-row-main" }, h("strong", null, ficheName(fiche)),
+          h("span", { class: "spools-sub" }, [ficheLine(fiche), users.length ? usersText(users) : "inutilisée"].filter(Boolean).join(" · ")))),
+      last ? h("span", { class: "spools-line-actions" },
+        btn("+1 neuve", () => duplicate([last.id], 1), { ghost: true, ref: "fiche-dup-" + id, title: "Ajouter au stock une bobine neuve de ce filament" })) : null);
   }
   function emptiesView() {
     const entries = entriesByName(app.status.empty_spools, emptySpoolName);
@@ -1403,12 +1474,14 @@ export function mountManager(root, options) {
   function endPane(sheet, spool) {
     const id = spool.id;
     const history = btn("Voir son historique", () => chooseTab("journal", id), { nav: true, ghost: true, ref: "end-history" });
-    if (ARCHIVED.includes(spool.state)) return pane("Fin de vie", null, note("Archivée : elle reste dans l'historique."), history, errorOf(sheet, "end"));
+    const again = btn("+1 neuve", () => duplicate([id], 1, "end"), { busy: "dup:" + id, ref: "end-dup", title: "Ajouter au stock une bobine neuve identique" });
+    const remove = spool.state === "cfs" ? null : btn("Supprimer", () => deleteSpools([id], { section: "end", leave: true }), { danger: true, busy: "delete", ref: "end-delete" });
+    if (ARCHIVED.includes(spool.state)) return pane("Fin de vie", null, note("Archivée : elle reste dans l'historique."), h("div", { class: "spools-actions" }, again, history, remove), errorOf(sheet, "end"));
     return pane("Fin de vie", null,
       h("div", { class: "spools-actions" },
         btn("Terminée", () => archiveSpool(id, "finish"), { primary: nearlyEmpty(spool.remaining), busy: "finish", ref: "end-finish" }),
         btn("Jetée", () => archiveSpool(id, "discard"), { danger: true, busy: "discard", ref: "end-discard" }),
-        history),
+        again, history, remove),
       errorOf(sheet, "end"));
   }
   async function archiveSpool(id, action) {

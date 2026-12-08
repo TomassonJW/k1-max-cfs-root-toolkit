@@ -1,5 +1,11 @@
 # HANDOFF — index de reprise
 
+## 8 décembre, après-midi - gestion rapide des bobines à poser
+
+Document 117. Au repos, impression Meeples finie : copier les trois fichiers sous
+`/usr/data/k1-control-v1/backups/bobines-gestion-rapide-v1/new`, lancer
+`pose-gestion-rapide.sh`, recharger Mainsail.
+
 ## 8 décembre, midi - boutons CFS posés
 
 Document 116. Point de reprise : relire le premier REMBOBINER avec filament en tête

@@ -968,6 +968,72 @@ def test_two_hundred_spools_stay_small_and_quick():
     assert time.perf_counter() - start < 1.0 and len(views) == 200
 
 
+# ------------------------------------------------------ several spools at once
+def test_one_click_makes_as_many_new_spools_as_asked():
+    library, events, result = run(with_spools(), "duplicate_spools", {"ids": ["B002", "B003"], "count": 2})
+    assert result["ids"] == ["B004", "B005", "B006", "B007"]
+    for ident, source in zip(result["ids"], ("B002", "B002", "B003", "B003")):
+        spool, model_of = library["spools"][ident], library["spools"][source]
+        assert spool["basis"]["kind"] == "neuve" and spool["state"] == "stock"
+        assert left(library, ident) == model_of["initial_net_g"] == 1000
+        for key in ("filament", "empty_spool", "place"):
+            assert spool[key] == model_of[key]
+    assert len(events) == 4
+    assert left(library, "B002") == 470
+
+
+def test_a_copy_of_a_spool_in_the_cfs_or_archived_goes_to_the_stock():
+    library = act(in_cfs(with_spools(), "B001", "T1A"), "finish", {"id": "B003"})
+    library, _, result = run(library, "duplicate_spools", {"ids": ["B001", "B003"]})
+    assert [library["spools"][ident]["state"] for ident in result["ids"]] == ["stock", "stock"]
+    assert library["spools"]["B001"]["slot"] == "T1A"
+
+
+def test_copies_are_bounded():
+    library = with_spools()
+    for count in (0, -1, 1.5, 51, "x", True):
+        with pytest.raises(model.ModelError):
+            run(library, "duplicate_spools", {"ids": ["B001"], "count": count})
+    refused(library, "duplicate_spools", {"ids": ["B001", "B002"], "count": 26}, "50 bobines")
+
+
+def test_several_spools_are_archived_and_brought_back_together():
+    library = in_cfs(with_spools(), "B001", "T1A")
+    library, events, _ = run(library, "finish_spools", {"ids": ["B001", "B003"]})
+    assert [library["spools"][i]["state"] for i in ("B001", "B002", "B003")] == ["terminee", "a_ranger", "terminee"]
+    assert library["spools"]["B001"]["slot"] == "" and len(events) == 2
+    library = act(library, "restore_spools", {"ids": ["B001", "B003"]})
+    assert library["spools"]["B001"]["state"] == library["spools"]["B003"]["state"] == "stock"
+
+
+def test_a_deleted_spool_is_gone_and_its_number_never_comes_back():
+    library, events, _ = run(with_spools(), "delete_spools", {"ids": ["B003", "B001"]})
+    assert list(library["spools"]) == ["B002"]
+    assert [(e["spool"], e["change"]) for e in events] == [("B003", "supprimée"), ("B001", "supprimée")]
+    library, _, result = run(library, "duplicate_spools", {"ids": ["B002"]})
+    assert result["ids"] == ["B004"]
+
+
+def test_a_spool_in_the_cfs_is_not_deleted_and_nothing_else_is_either():
+    library = in_cfs(with_spools(), "B001", "T1A")
+    refused(library, "delete_spools", {"ids": ["B003", "B001"]}, "au CFS en T1A")
+    assert set(library["spools"]) == {"B001", "B002", "B003"}
+
+
+def test_a_print_that_ran_on_a_deleted_spool_waits_for_thomas():
+    library = act(with_spools(), "delete_spools", {"ids": ["B001"]})
+    library = act(library, "print_end", {"job": "j", "segments": [{"slot": "T1A", "spool": "B001", "mm": 500}]},
+                  internal=True)
+    assert "introuvable" in library["unassigned"][0]["reason"]
+
+
+@pytest.mark.parametrize("ids", [None, [], "B001", ["B001", "B001"], [1], ["B999"], ["B001"] * 101])
+@pytest.mark.parametrize("name", ["finish_spools", "restore_spools", "delete_spools", "duplicate_spools"])
+def test_a_bad_list_is_refused(name, ids):
+    with pytest.raises(model.ModelError):
+        run(with_spools(), name, {"ids": ids})
+
+
 if __name__ == "__main__":
     with open(str(VECTORS), "w", encoding="utf-8", newline="\n") as stream:
         json.dump(vectors(), stream, ensure_ascii=False, sort_keys=True, indent=1)
