@@ -18,5 +18,5 @@ refusé pour une bobine au CFS ; son numéro n'est jamais repris et le journal r
 Actions du modèle : `finish_spools`, `restore_spools`, `delete_spools`,
 `duplicate_spools`. Chacune agit sur toute la liste ou sur rien.
 
-Pose au repos : `spool-manager-install-v1/pose-gestion-rapide.sh`. Trois fichiers,
+Posée au repos le 8 décembre à 16:55 : `spool-manager-install-v1/pose-gestion-rapide.sh`. Trois fichiers,
 redémarrage du seul Moonraker de K1 Control, retour arrière automatique.

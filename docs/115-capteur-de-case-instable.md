@@ -60,3 +60,14 @@ remplacement se lit vide à tort, le relais stock finira en pause.
   relais, matière et couleur gardées. Remettre `unknown` la rend au groupe ; la
   V9.1 le fait au repos dès que la case se relit présente (essai de 11:02:42,
   groupe T1B+T1C relu complet à 11:03:07).
+
+## V9.2, 8 décembre 2026 : rembobinage final refusé
+
+- [FAIT] 16:50:55, fin de Meeples : coupe et recul faits, puis `RETRUDE_ERR7`
+  (`key849`) après 40 s. La fin abandonnait sans réessayer, T1C restait dans le
+  tube et sa route engagée empêchait la V9.1 de le dégager.
+- [FAIT] V9.2 : reprise du rembobinage à la fin et aux changements de couleur ;
+  le dégagement du tube accepte la route d'une fin ratée ou celle d'un bouton.
+- [FAIT] Posée à 16:56 au repos. 16:56:24 : T1C rembobiné sans commande. Le
+  redémarrage avait effacé la route : cela ne prouve pas la reprise à chaud.
+- [INCONNU] Cause physique du refus ; la même séquence avait réussi à 09:45.

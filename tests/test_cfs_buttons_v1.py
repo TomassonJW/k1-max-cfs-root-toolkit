@@ -35,7 +35,7 @@ class Rig:
                   'box': {'T1': {'material_type': ['-1', material, '000001', '000001']}}}
         self.status = dict(status, toolhead=None)
         action = SimpleNamespace(box_save=SimpleNamespace(last_cmd='x', last_cmd_tmp=None),
-                                 update_filament_pos=lambda *a: self.booked.append(a))
+                                 update_filament_pos=self.book)
         self.objects = {n: SimpleNamespace(get_status=lambda t, n=n: self.status[n]) for n in status}
         self.objects['toolhead'] = SimpleNamespace(
             get_status=lambda t: {'homed_axes': self.axes, 'position': position})
@@ -44,12 +44,14 @@ class Rig:
         end = END.KctrlEnd.__new__(END.KctrlEnd)
         end.boxes, end.phase, end.inflight, end.swallow = 2, phase, inflight, None
         end._sensor_mask = lambda a, p: self.tubes[a] if p == 1 else (self.slots if a == 1 else 15)
-        end._head, end._route = (lambda: self.head), (lambda: route)
+        self.route = route
+        end._head, end._route = (lambda: self.head), (lambda: self.route)
         end._status = lambda n: self.status[n]
         end.reactor = SimpleNamespace(monotonic=lambda: self.now, pause=self.pause)
         end.gcode = SimpleNamespace(run_script_from_command=self.script)
         end.printer = SimpleNamespace(lookup_object=lambda n, d=None: self.objects.get(n, d))
         end.clearer = END.ClearTube(end)
+        end.run, end.refill_pending = None, False
         self.end = self.objects['kctrl_end'] = end
         self.commands = {}
         gcode = SimpleNamespace(register_command=self.commands.__setitem__,
@@ -62,6 +64,10 @@ class Rig:
             register_event_handler=lambda n, h: setattr(self, 'ready', h))
         self.module = BUT.load_config(SimpleNamespace(get_printer=lambda: printer))
         self.ready()
+
+    def book(self, *args):
+        self.booked.append(args)
+        self.route = None
 
     def pause(self, until):
         self.now = max(self.now, until)
@@ -135,6 +141,16 @@ def test_from_the_tube_nothing_heats_or_moves():
         rig.press(name)
         assert REWIND in rig.ran and rig.said[-1] == 'K1 Control: T1B rembobine, tube vide'
         assert not any(line.startswith(('M10', 'G28', 'G1', 'BOX_CUT')) for line in rig.ran)
+
+
+@pytest.mark.parametrize('phase', ['failed', 'idle'])
+@pytest.mark.parametrize('name', ['KCTRL_REWIND', 'KCTRL_UNBLOCK'])
+def test_what_a_failed_end_left_in_the_tube_is_taken_back(name, phase):
+    # 8 December 2026, 16:50: key849, head empty, route still engaged.
+    rig = Rig(head=False, route='T1B', phase=phase, state='complete')
+    rig.press(name)
+    assert rig.said[-1] == 'K1 Control: T1B rembobine, tube vide'
+    assert rig.booked == [('T1B', None)] and rig.end.clearer.asked is None
 
 
 @pytest.mark.parametrize('kw', [{'state': 'printing'}, {'state': 'paused'}, {'paused': True},
