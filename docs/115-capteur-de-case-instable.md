@@ -38,3 +38,20 @@ remplacement se lit vide à tort, le relais stock finira en pause.
   puis refusé (`key849`), filament toujours en tête.
 - 19:18-19:20, accord de Thomas : `G28 X Y`, 220 °C, coupe vue par son capteur,
   recul, rembobinage de B réussi. Tête et tubes vides, chauffes à zéro.
+
+## V9.1, 8 décembre 2026 : filament laissé dans le tube
+
+- [FAIT] 10:30:34, B insérée ; la carte avale seule ; capteur perdu à 10:30:47.
+  B reste dans le tube et la carte en `RETRUDE_ERR5` (vu au plus tard à 10:31:15).
+- [FAIT] Défaut de la V9 : au repos, un rembobinage attendait la case jusqu'à
+  quatre fois 300 s et tenait la console. L'attente n'existe plus qu'en impression.
+- [FAIT] `BOX_CTRL_CONNECTION_MOTOR_ACTION ACTION=RETRUDE` une seconde puis `STOP`,
+  sans capteur de case : B se relit présent, comme le 7 au soir. Le rembobinage
+  normal a réussi à 10:48:59.
+- [FAIT] 10:53, avalement lancé exprès : même blocage, mais ni erreur ni
+  insertion signalées. La V9.1 regarde donc le tube toutes les 15 s au repos.
+- [FAIT] 10:57:23, B rembobiné sans commande : `tubes_cleared` à 1.
+- Conditions : repos, tête vide, aucune route, un seul tube occupé, carte non
+  occupée. Trois essais de huit tractions au plus.
+- [INCONNU] Pourquoi une traction réveille le capteur ; un capteur mort (A) ne
+  serait pas réveillé.

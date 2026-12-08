@@ -321,3 +321,157 @@ def test_the_serial_layer_offers_both_hooks():
     assert 'return self.kctrl_exchange(self.kctrl_send, args, kwargs)' in text
     assert 'response = self.kctrl_filter(response)' in text
     compile(text, 'serial_485.py', 'exec')
+
+
+# 8 December 2026, 10:30: B left in the tube by the board's own preload.
+ERR5 = bytes([0xF7, 1, 7, 0x17, 0x0A, 0x15, 0x23, 0, 4, 0x44])
+
+
+def stuck_tube(slots=0xC, wakes=1, clears=True, tubes=2, **kw):
+    """B in the tube; its slot sensor comes back after `wakes` pulls."""
+    end = v8.rest(slots=slots, tubes=tubes, **kw)
+    masks = {0: slots, 1: tubes}
+    end.pulls, end.clearer = 0, END.ClearTube(end)
+    end._sensor_mask = lambda addr, pos: masks[pos] if addr == 1 else (0xF if pos == 0 else 0)
+    end.reactor.pause = lambda t: setattr(end.clock, 'now', max(end.clock.now, t))
+
+    def script(text):
+        end.ran.append(text)
+        end.clock.now += 1.
+        if text.endswith('ACTION=RETRUDE'):
+            end.pulls += 1
+            if end.pulls >= wakes:
+                masks[0] |= 2
+        if text.startswith('BOX_RETRUDE_PROCESS') and clears:
+            masks[1] = 0
+    end.gcode.run_script_from_command = script
+    end.masks = masks
+    return end
+
+
+REWIND_STUCK = 'BOX_RETRUDE_PROCESS ADDR=1 NUM=B TRIGGER=MATERIAL'
+PULL = 'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=1 ACTION=RETRUDE'
+HALT = 'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=1 ACTION=STOP'
+
+
+def drive(end, *frames):
+    for wait, raw in frames:
+        end.clock.now += wait
+        end.filter_answer(raw)
+    for _ in range(4):
+        if not end.calls:
+            break
+        t, cb = end.calls.pop(0)
+        end.clock.now = max(end.clock.now, t)
+        cb(t)
+
+
+def test_a_filament_left_in_the_tube_is_taken_back_alone():
+    end = stuck_tube()
+    drive(end, (0, ERR5), (4, ERR5))
+    assert end.ran == ['BOX_ERROR_CLEAR', 'BOX_SET_BOX_MODE ADDR=1 MODE=IDLE NUM=0',
+                       PULL, HALT, REWIND_STUCK]
+    assert end.said == ['K1 Control: T1B etait reste dans le tube, rembobine']
+    assert end.clearer.count == 1
+
+
+def test_no_pull_when_the_slot_already_reads_present():
+    end = stuck_tube(slots=0xE)
+    drive(end, (0, ERR5))
+    assert PULL not in end.ran and end.ran[-1] == REWIND_STUCK
+
+
+def test_an_insertion_alone_is_checked_after_the_preload():
+    end = stuck_tube()
+    end.swallow = None
+    start = end.clock.now
+    drive(end, (0, v8.frame(0, 1, 0, 0)))
+    assert REWIND_STUCK in end.ran and end.clock.now >= start + 45.
+
+
+@pytest.mark.parametrize('kw', [{'head': True}, {'route': 'B'}, {'state': 'printing', 'active': True},
+                                {'state': 'paused'}, {'tubes': 0}, {'tubes': 6}])
+def test_never_touched_unless_one_tube_at_rest_with_an_empty_head(kw):
+    end = stuck_tube(**kw)
+    drive(end, (0, ERR5))
+    assert end.ran == []
+
+
+def test_a_blind_sensor_bounds_the_pulls_and_always_stops_the_motor():
+    end = stuck_tube(wakes=99)
+    drive(end, (0, ERR5))
+    for _ in range(40):
+        drive(end, (70, ERR5))
+    assert REWIND_STUCK not in end.ran and end.ran.count(PULL) == 24
+    assert end.ran.count(PULL) == end.ran.count(HALT)
+    assert 'K1 Control: T1B reste bloque dans le tube' in end.said
+
+
+def test_the_motor_stops_when_a_pull_breaks():
+    end = stuck_tube()
+    script = end.gcode.run_script_from_command
+
+    def broken(text):
+        script(text)
+        if text == PULL:
+            raise RuntimeError('bus')
+    end.gcode.run_script_from_command = broken
+    drive(end, (0, ERR5))
+    assert end.ran[-1] == HALT and end.clearer.last.startswith('error')
+
+
+def test_the_sensor_waking_up_does_not_swallow_again():
+    end = stuck_tube()
+    drive(end, (0, ERR5))
+    end.ran.clear()
+    drive(end, (1, v8.frame(0, 1, 0, 0)))
+    assert not any('PRE_LOADING' in text for text in end.ran)
+
+
+def test_at_rest_a_rewind_never_waits_for_the_slot():
+    end = stuck_tube()
+    assert end._asked_slot([1, 5, 0xFF, 0x11, 2, 1]) is None
+
+
+CALM = v8.frame(0x15, 0x24, 0, 0, status=0)
+
+
+def test_a_silent_board_is_noticed_too():
+    # 8 December 2026, 10:53: no error, no event.
+    end = stuck_tube()
+    drive(end, (0, CALM))
+    assert end.ran == []
+    for _ in range(6):
+        drive(end, (4, CALM))
+    assert end.ran[-1] == REWIND_STUCK and end.clearer.count == 1
+
+
+def test_a_tube_crossed_by_a_load_is_left_alone():
+    end = stuck_tube()
+    drive(end, (0, CALM))
+    end.masks[1] = 0
+    for _ in range(6):
+        drive(end, (4, CALM))
+    end.masks[1] = 2
+    drive(end, (16, CALM))
+    end.masks[1] = 0
+    drive(end, (16, CALM))
+    assert end.ran == []
+
+
+def test_a_quiet_tube_is_not_asked_at_every_poll():
+    end = stuck_tube(tubes=0)
+    asked = []
+    look = end.clearer.stuck
+    end.clearer.stuck = lambda addr: asked.append(addr) or look(addr)
+    for _ in range(30):
+        drive(end, (4, CALM))
+    assert 5 <= len(asked) <= 9
+
+
+def test_a_busy_board_is_waited_for():
+    end = stuck_tube()
+    busy = v8.frame(0x15, 0x24, 2, 0, status=0)
+    for _ in range(8):
+        drive(end, (4, busy))
+    assert end.ran == []

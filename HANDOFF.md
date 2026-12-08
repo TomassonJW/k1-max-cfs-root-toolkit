@@ -1,5 +1,12 @@
 # HANDOFF — index de reprise
 
+## 8 décembre, 10:57 - V9.1 posée
+
+Document 115. Point de reprise :
+1. relire la prochaine insertion de Thomas : `kctrl_end.tube`, `tubes_cleared` ;
+2. une fiche matière effacée (insertion, ou redémarrage sur case aveugle) retire
+   la case du relais : rien ne la remet seule.
+
 ## 7 décembre, 19:21 - V9 posée, imprimante prête
 
 Document 115, ADR-085. Point de reprise :

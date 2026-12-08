@@ -1,5 +1,11 @@
 # STATE
 
+## 8 décembre, 10:57 - CFS bloqué par un avalement raté, corrigé (V9.1)
+
+Capteur B perdu pendant l'avalement : filament laissé dans le tube, CFS
+inutilisable. La V9.1 le rembobine seule au repos, vu une fois sur la machine ;
+elle ne bloque plus la console hors impression. B débloqué. Document 115.
+
 ## 7 décembre, 19:21 - V9 posée, tête vide (ADR-085)
 
 `cfs-unstable-slot-v9` en service, attente du capteur portée à 300 s (absences
