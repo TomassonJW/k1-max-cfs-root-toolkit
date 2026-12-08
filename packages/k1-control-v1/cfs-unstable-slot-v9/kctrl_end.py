@@ -72,6 +72,9 @@ REFILL = 'BOX_CHECK_MATERIAL_REFILL'
 REFILL_WINDOW = 15.
 SLOT_WAIT = 300.
 REWINDS = 4
+# Rewinds that may turn the motor for nothing (key849): the first, one more.
+# 8 December 2026: the spool slipped and the filament piled up in the box.
+SLIPS = 2
 ASIDE = (210., 273.)
 
 
@@ -225,11 +228,19 @@ class ClearTube:
         self.busy, self.next, self.tries, self.cleared = {}, {}, {}, {}
         self.look, self.sighted = {}, {}
         self.asked = None
+        self.slips = {}
         self.pending = set()
         self.last, self.count = '', 0
 
     def note(self, raw):
         frame = list(raw)
+        if (len(frame) == 6 and frame[0] == 0xF7 and frame[2] == 3 and frame[4] == 0x11
+                and crc8(frame[2:-1]) == frame[-1]):
+            if frame[3] == 0x1A:
+                self.slips[frame[1]] = self.slips.get(frame[1], 0) + 1
+            elif frame[3] == 0:
+                self.slips.pop(frame[1], None)
+            return
         if (len(frame) != 10 or any(type(b) is not int for b in frame) or frame[0] != 0xF7
                 or frame[1] not in (1, 2, 3, 4) or frame[2] != 7 or frame[4] != 0x0A
                 or crc8(frame[2:-1]) != frame[-1]):
@@ -324,7 +335,13 @@ class ClearTube:
                     self.sighted[addr] = (slot, now)
                 if slot is None:
                     looked = True
+                    if addr in self.slips and end._sensor_mask(addr, TUBES) == 0:
+                        del self.slips[addr]
                     self.revive(addr)
+                    return
+                # The buttons still work: they call clear() themselves.
+                if self.slips.get(addr, 0) >= SLIPS:
+                    looked = True
                     return
                 # A load from the screen passes here too: only a filament that
                 # stays there is stuck. An error of the board needs no proof.
@@ -659,10 +676,14 @@ class KctrlEnd:
                 or frame[3] not in (0x16, 0x1A) or frame[4] != 0x11
                 or crc8(frame[2:-1]) != frame[-1]):
             return None
-        self.rewind_refused = True
-        if frame[3] == 0x1A and self.run.get('deadline') is not None:
+        if frame[3] == 0x1A:
             # 40 s of motor, where a refusal turns none.
-            self.run['deadline'] += 60.
+            self.run['slips'] = self.run.get('slips', 0) + 1
+            if self.run['slips'] >= SLIPS:
+                return None
+            if self.run.get('deadline') is not None:
+                self.run['deadline'] += 60.
+        self.rewind_refused = True
         self.refusals += 1
         frame[3] = 0
         frame[-1] = crc8(frame[2:-1])
@@ -735,10 +756,13 @@ class KctrlEnd:
             logging.exception('kctrl_end: before a CFS question')
         response = send(*args, **kwargs)
         try:
-            attempt = 0
+            attempt = slips = 0
             while slot is not None and self._refusal(slot, request, response) and attempt < REWINDS - 1:
                 attempt += 1
                 self.refusals += 1
+                slips += self._frame(response)[3] == 0x1A
+                if slips >= SLIPS:
+                    break
                 if not self._hold(slot, request):
                     break
                 if self._frame(response)[3] == 0x1A:
@@ -1536,7 +1560,7 @@ class KctrlEnd:
                 'retained': bool(self.run and self.run.get('retained')),
                 'auto_refill_saved': self.refill_saved,
                 'auto_refill_restore_pending': self.refill_pending,
-                'physical_validation': False, 'revision': 'cfs-unstable-slot-v9.2',
+                'physical_validation': False, 'revision': 'cfs-unstable-slot-v9.3',
                 'shield': self.shield, 'cfs_errors_masked': self.masked,
                 'stock_flush_refused': self.flush_refused,
                 'slot_waits': self.slot_waits, 'exchange': self.exchanging,

@@ -1,5 +1,12 @@
 # STATE
 
+## 8 décembre, 17:13 - bobine C qui patinait, V9.3 posée
+
+Thomas a vu le CFS tirer le fil de C sans entraîner la bobine : fil entassé dans
+le boîtier, rembobiné en partie à la main. Le rembobinage de 16:56:24 n'est donc
+pas une preuve d'autonomie. V9.3 posée au repos : après un rembobinage raté
+moteur tournant, un seul nouvel essai. Document 115.
+
 ## 8 décembre, 16:56 - rembobinage final raté, V9.2 posée
 
 Impression Meeples finie ; rembobinage final de T1C raté à 16:50:55 (`key849`).
