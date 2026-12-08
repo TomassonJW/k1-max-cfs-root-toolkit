@@ -110,8 +110,8 @@ class Swallow:
     DELAY = 1.5
     LIMIT = 4
     WINDOW = 600.
-    # Dead slot sensor, abandoned by Thomas on 7 December 2026.
-    CONDEMNED = ('T1A',)
+    # Slots never swallowed. T1A left it on 8 December 2026, sensor cleaned.
+    CONDEMNED = ()
 
     def __init__(self, end):
         self.end = end

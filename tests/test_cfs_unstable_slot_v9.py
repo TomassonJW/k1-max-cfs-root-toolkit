@@ -27,7 +27,8 @@ v5 = v7.v5
 for _name in ('test_end_on_a_slot_read_empty_keeps_the_filament_uncut',
               'test_end_rewinds_when_the_slot_is_seen_or_unknown',
               'test_one_present_read_is_enough_to_rewind',
-              'test_a_flickering_sensor_is_bounded_and_told'):
+              'test_a_flickering_sensor_is_bounded_and_told',
+              'test_the_condemned_slot_never_runs'):
     del globals()[_name]
 
 
@@ -504,3 +505,9 @@ def test_no_card_is_made_up(kw):
     end = lost_card(**kw)
     drive(end, (0, CALM))
     assert end.ran == []
+
+
+def test_slot_a_is_swallowed_again():
+    end = v8.rest(slots=0xF)
+    v8.send(end, (0, v8.frame(1, 0, 0, 0)))
+    assert end.ran == ['BOX_SET_PRE_LOADING ADDR=1 NUM=1 ACTION=RUN']
