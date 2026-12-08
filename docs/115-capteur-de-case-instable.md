@@ -55,3 +55,8 @@ remplacement se lit vide à tort, le relais stock finira en pause.
   occupée. Trois essais de huit tractions au plus.
 - [INCONNU] Pourquoi une traction réveille le capteur ; un capteur mort (A) ne
   serait pas réveillé.
+- [FAIT] 11:01:00, deuxième déblocage sans commande.
+- [FAIT] Case lue vide : le module stock passe `vender` à `none` et sort la case du
+  relais, matière et couleur gardées. Remettre `unknown` la rend au groupe ; la
+  V9.1 le fait au repos dès que la case se relit présente (essai de 11:02:42,
+  groupe T1B+T1C relu complet à 11:03:07).

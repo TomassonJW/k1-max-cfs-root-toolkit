@@ -475,3 +475,32 @@ def test_a_busy_board_is_waited_for():
     for _ in range(8):
         drive(end, (4, busy))
     assert end.ran == []
+
+
+def lost_card(slots=0xE, vender='none', material='000001', **kw):
+    end = stuck_tube(slots=slots, tubes=0, **kw)
+    status, unit = end._status, {'vender': ['none', vender, 'unknown', 'unknown'],
+                                 'material_type': ['-1', material, '000001', '000001'],
+                                 'color_value': ['-1', '0000000', '0000000', '0ffffff']}
+
+    def view(name):
+        value = status(name)
+        return dict(value, T1=dict(value['T1'], **unit)) if name == 'box' else value
+    end._status = view
+    return end
+
+
+def test_a_slot_seen_again_goes_back_to_the_relay():
+    # 8 December 2026, 11:01: B alone out of the B+C group until this.
+    end = lost_card()
+    drive(end, (0, CALM))
+    assert end.ran == ['BOX_MODIFY_TN_DATA ADDR=1 NUM=B PART=vender DATA=unknown',
+                       'BOX_UPDATE_SAME_MATERIAL_LIST']
+
+
+@pytest.mark.parametrize('kw', [{'slots': 0xC}, {'vender': 'unknown'}, {'material': '-1'},
+                                {'state': 'printing', 'active': True}, {'state': 'paused'}])
+def test_no_card_is_made_up(kw):
+    end = lost_card(**kw)
+    drive(end, (0, CALM))
+    assert end.ran == []
