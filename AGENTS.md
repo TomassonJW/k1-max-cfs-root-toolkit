@@ -26,7 +26,8 @@ hors impression, elle filtre la fausse « bobine vide » et refuse ce vidage. La
 (ADR-083, document 113) fait de même en impression quand tête et tube voient
 le filament ; une fin sur case lue vide garde le filament en tête. La V8
 (ADR-084, document 114) avale seule un filament inséré au repos. La V9
-(ADR-085, document 115) attend un capteur de case instable, 300 s au plus.
+(ADR-085, document 115) attend un capteur de case instable, 300 s au plus,
+en impression ; au repos, la V9.1 rembobine un filament resté dans le tube.
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 

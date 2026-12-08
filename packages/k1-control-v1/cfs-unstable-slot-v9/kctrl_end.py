@@ -162,6 +162,8 @@ class Swallow:
             return 'une impression ou une fin est en cours'
         if end._head() or end._route() is not None:
             return 'un filament est en tete'
+        if end.clearer is not None and end.clearer.recent(slot):
+            return 'il vient d etre rembobine'
         addr, bit = int(slot[1]), BITS[slot[2]]
         for number in range(1, end.boxes + 1):
             if end._sensor_mask(number, TUBES) != 0:
@@ -199,6 +201,165 @@ class Swallow:
         finally:
             if self.pending.get(slot) is token:
                 del self.pending[slot]
+
+
+class ClearTube:
+    """At rest, takes back a filament a failed preload left in a CFS tube.
+
+    8 December 2026, 10:30: the board swallowed B, its slot sensor went blind,
+    the board gave up (RETRUDE_ERR5) and left B in the tube: CFS unusable. A
+    short pull of the common motor, which asks no slot sensor, woke that sensor
+    and the ordinary rewind then worked. Head empty only: nothing holds the end.
+    """
+    SETTLE = 45.    # a preload lasts about 32 s
+    SOON = 5.
+    LOOK = 15.
+    COOLDOWN = 60.
+    LIMIT = 3
+    WINDOW = 600.
+    PULLS = 8
+    QUIET = 20.
+
+    def __init__(self, end):
+        self.end = end
+        self.busy, self.next, self.tries, self.cleared = {}, {}, {}, {}
+        self.look, self.sighted = {}, {}
+        self.pending = set()
+        self.last, self.count = '', 0
+
+    def note(self, raw):
+        frame = list(raw)
+        if (len(frame) != 10 or any(type(b) is not int for b in frame) or frame[0] != 0xF7
+                or frame[1] not in (1, 2, 3, 4) or frame[2] != 7 or frame[4] != 0x0A
+                or crc8(frame[2:-1]) != frame[-1]):
+            return
+        addr, status = frame[1], frame[3]
+        if status == 0:
+            self.busy[addr] = frame[7]
+            # 8 December 2026, 10:53: B left in the tube with no error and no
+            # event at all. At rest the tube is looked at now and then.
+            if self.end.reactor.monotonic() >= self.look.get(addr, 0.):
+                self.schedule(addr, 0., True)
+        elif status == 0x30:
+            for letter, event in zip('ABCD', frame[5:9]):
+                # Old failures are forgotten on a sign of life of the slot only:
+                # nothing pulls all night on a filament that does not come.
+                slot = 'T%d%s' % (addr, letter)
+                if event == 1 and all(self.end.reactor.monotonic() - t >= self.WINDOW
+                                      for t in self.tries.get(slot, ())):
+                    self.tries.pop(slot, None)
+            if 1 in frame[5:9]:
+                self.schedule(addr, self.SETTLE)
+        elif status != 0x50:
+            self.busy[addr] = 0
+            self.schedule(addr, self.SOON)
+
+    def schedule(self, addr, delay, glance=False):
+        now = self.end.reactor.monotonic()
+        if (addr > self.end.boxes or addr in self.pending or now < self.next.get(addr, 0.)
+                or self.end.printing() or self.end.inflight):
+            return
+        self.pending.add(addr)
+        self.end.reactor.register_callback(lambda t: self.run(addr, glance), now + delay)
+
+    def recent(self, slot):
+        return self.end.reactor.monotonic() - self.cleared.get(slot, -self.QUIET) < self.QUIET
+
+    def stuck(self, addr):
+        """The only slot whose filament is left in a tube, head empty, or None."""
+        end = self.end
+        state = end._status('print_stats').get('state')
+        if (end.inflight or end.phase in ACTIVE or state in ('printing', 'paused')
+                or end.printer.lookup_object('virtual_sdcard').is_active()
+                or end._head() or end._route() is not None):
+            return None
+        for number in range(1, end.boxes + 1):
+            mask = end._sensor_mask(number, TUBES)
+            if mask is None or (number != addr and mask):
+                return None
+            if number == addr:
+                mine = mask
+        for letter, bit in BITS.items():
+            if mine == bit:
+                return 'T%d%s' % (addr, letter)
+        return None
+
+    def pause(self, seconds):
+        self.end.reactor.pause(self.end.reactor.monotonic() + seconds)
+
+    def run(self, addr, glance=False):
+        """From the reactor: never raises."""
+        end = self.end
+        self.pending.discard(addr)
+        again = looked = False
+        self.look[addr] = end.reactor.monotonic() + self.LOOK
+        try:
+            with end.gcode.get_mutex():
+                slot = self.stuck(addr)
+                now = end.reactor.monotonic()
+                self.look[addr] = now + self.LOOK
+                if self.sighted.get(addr, (None,))[0] != slot:
+                    self.sighted[addr] = (slot, now)
+                if slot is None:
+                    looked = True
+                    return
+                # A load from the screen passes here too: only a filament that
+                # stays there is stuck. An error of the board needs no proof.
+                if glance and now - self.sighted[addr][1] < self.LOOK:
+                    looked = True
+                    return
+                if self.busy.get(addr):
+                    again = True
+                    return
+                self.pause(2.)
+                if self.stuck(addr) != slot:
+                    return
+                now = end.reactor.monotonic()
+                tries = self.tries.get(slot, [])
+                if len(tries) >= self.LIMIT:
+                    return
+                self.tries[slot] = tries + [now]
+                done = self.clear(addr, slot)
+                self.cleared[slot] = end.reactor.monotonic()
+                if end.swallow is not None:
+                    end.swallow.pending.pop(slot, None)
+                if done:
+                    self.count += 1
+                    self.tries[slot] = []
+                again = not done and len(self.tries[slot]) < self.LIMIT
+                self.last = ('K1 Control: %s etait reste dans le tube, rembobine' if done else
+                             'K1 Control: %s reste bloque dans le tube') % slot
+                end.gcode.respond_info(self.last)
+        except Exception as error:
+            self.last = 'error: %s' % error
+            logging.exception('kctrl_end: clear tube %d', addr)
+        finally:
+            # The board repeats its error on every poll: look again later only.
+            if not (looked and glance):
+                self.next[addr] = end.reactor.monotonic() + (0. if again else self.COOLDOWN)
+            if again:
+                self.schedule(addr, self.COOLDOWN)
+
+    def clear(self, addr, slot):
+        end, bit = self.end, BITS[slot[2]]
+        script = end.gcode.run_script_from_command
+        motor = 'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=%d ACTION=%%s' % addr
+        script('BOX_ERROR_CLEAR')
+        script('BOX_SET_BOX_MODE ADDR=%d MODE=IDLE NUM=0' % addr)
+        for pull in range(self.PULLS + 1):
+            if self.stuck(addr) != slot:
+                return end._sensor_mask(addr, TUBES) == 0
+            mask = end._sensor_mask(addr, SLOT_SENSORS)
+            if mask is not None and mask & bit:
+                script('BOX_RETRUDE_PROCESS ADDR=%d NUM=%s TRIGGER=MATERIAL' % (addr, slot[2]))
+                break
+            if pull < self.PULLS:
+                try:
+                    script(motor % 'RETRUDE')
+                    self.pause(1.)
+                finally:
+                    script(motor % 'STOP')
+        return end._sensor_mask(addr, TUBES) == 0
 
 
 class EndRefused(Exception):
@@ -282,6 +443,7 @@ class SlotGone(Exception):
 
 class KctrlEnd:
     swallow = None
+    clearer = None
     refill = None
     refill_until = 0.
     phase, run = 'idle', None
@@ -377,6 +539,7 @@ class KctrlEnd:
         bus = self.printer.lookup_object('serial_485 serial485', None)
         if bus is not None and hasattr(bus, 'kctrl_filter'):
             self.swallow = Swallow(self)
+            self.clearer = ClearTube(self)
             bus.kctrl_filter = self.filter_answer
             if hasattr(bus, 'kctrl_exchange'):
                 bus.kctrl_exchange = self.exchange
@@ -415,6 +578,8 @@ class KctrlEnd:
                 return response
             if self.swallow is not None:
                 self.swallow.note(raw)
+            if self.clearer is not None:
+                self.clearer.note(raw)
             other = (self._refused_rewind(raw) or self._spent_hidden(raw)
                      or self._steady_slots(raw))
             if other is not None:
@@ -527,7 +692,9 @@ class KctrlEnd:
 
     def _asked_slot(self, request):
         """The slot of a load (0x10, first step) or of a rewind (0x11)."""
-        if self.inflight or not request or len(request) < 6 or request[2] != 0xFF:
+        # At rest nobody gains by a wait that locks the console (8 December 2026).
+        if (self.inflight or not request or len(request) < 6 or request[2] != 0xFF
+                or not self.printing()):
             return None
         addr, cmd, mask = request[0], request[3], request[4]
         if addr not in (1, 2, 3, 4) or cmd not in (0x10, 0x11) or (cmd == 0x10 and request[5] != 0):
@@ -1309,12 +1476,14 @@ class KctrlEnd:
                 'retained': bool(self.run and self.run.get('retained')),
                 'auto_refill_saved': self.refill_saved,
                 'auto_refill_restore_pending': self.refill_pending,
-                'physical_validation': False, 'revision': 'cfs-unstable-slot-v9',
+                'physical_validation': False, 'revision': 'cfs-unstable-slot-v9.1',
                 'shield': self.shield, 'cfs_errors_masked': self.masked,
                 'stock_flush_refused': self.flush_refused,
                 'slot_waits': self.slot_waits, 'exchange': self.exchanging,
                 'rewinds_retried': self.refusals, 'relay_shield': self.refill is not None,
                 'swallow': self.swallow.last if self.swallow else None,
+                'tube': self.clearer.last if self.clearer else None,
+                'tubes_cleared': self.clearer.count if self.clearer else 0,
                 'wrapped': sorted(self.originals)}
 
 
