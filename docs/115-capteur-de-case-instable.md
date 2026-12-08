@@ -71,3 +71,16 @@ remplacement se lit vide à tort, le relais stock finira en pause.
 - [FAIT] Posée à 16:56 au repos. 16:56:24 : T1C rembobiné sans commande. Le
   redémarrage avait effacé la route : cela ne prouve pas la reprise à chaud.
 - [INCONNU] Cause physique du refus ; la même séquence avait réussi à 09:45.
+
+## V9.3, 8 décembre 2026 : un seul nouvel essai
+
+- [FAIT, vu par Thomas] Le moteur de rembobinage tournait sans entraîner la
+  bobine ; fil entassé dans le boîtier, rembobiné à la main, puis le moteur a
+  fini. La main a pu jouer dans le rembobinage de 16:56:24.
+- [HYPOTHÈSE] Ce patinage explique le `key849` de 16:50:55.
+- [FAIT] La V9.2 pouvait relancer le moteur quatre fois à la fin, puis trois au
+  repos. La V9.3 s'arrête au deuxième `key849` : fin, changement de couleur,
+  repos. Les boutons restent possibles. Le refus immédiat (`ERR4`), sans
+  moteur, garde ses quatre essais.
+- [FAIT] Posée au repos à 17:13, `kctrl_end.revision` relue. Limite vérifiée par
+  les tests seulement.

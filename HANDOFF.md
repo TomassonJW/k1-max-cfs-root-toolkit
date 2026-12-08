@@ -1,5 +1,11 @@
 # HANDOFF — index de reprise
 
+## 8 décembre, 17:13 - V9.3 posée
+
+Document 115. Point de reprise : si C patine encore, voir si le défaut suit la
+bobine ou la case. Retour arrière (V9.2) :
+`/usr/data/k1-control-v1/backups/cfs-unstable-slot-v9-3/kctrl_end.py`.
+
 ## 8 décembre, 16:56 - V9.2 et gestion rapide des bobines posées
 
 Documents 115 et 117. Machine au repos, tubes vides. Point de reprise : relire la

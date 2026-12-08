@@ -523,10 +523,50 @@ def test_recorded_key849_has_a_valid_crc():
 
 def test_a_rewind_that_stays_in_the_tube_is_asked_again(monkeypatch):
     monkeypatch.setitem(globals(), 'ERR4', ERR7)
-    p, c = job(0xE, 2)
+    p, c = job(0xE, 1)
     v5.base.finish(p, c)
     assert c.phase == 'complete' and not c.failure
-    assert p.gcode.scripts.count('REFUSED') == 2 and p.gcode.scripts.count(v5.REWIND) == 1
+    assert p.gcode.scripts.count('REFUSED') == 1 and p.gcode.scripts.count(v5.REWIND) == 1
+
+
+def test_a_slipping_spool_is_asked_once_more_only_at_the_end(monkeypatch):
+    monkeypatch.setitem(globals(), 'ERR4', ERR7)
+    p, c = job(0xE, 9)
+    v5.base.finish(p, c)
+    assert c.phase == 'failed' and p.gcode.scripts.count('REFUSED') == 2
+    assert v5.REWIND not in p.gcode.scripts
+
+
+def test_a_slipping_spool_is_asked_once_more_only_in_a_tool_change():
+    end, bus, moves, clock = change(0xE, [ERR7, ERR7, OK])
+    assert bus.cmd_send_data_with_response(REWIND_B, 150) is ERR7 and len(bus.sent) == 2
+
+
+def test_a_slipping_spool_is_then_left_alone_at_rest():
+    end, _ = failed_end()
+    end.clearer.slips = {1: 1}
+    drive(end, (0, ERR7), (0, ERR5))
+    assert end.ran == []
+    end._route = lambda: None
+    end.masks[1] = 0            # freed by hand
+    end.clearer.run(1)
+    assert end.clearer.slips == {}
+
+
+def test_a_rewind_that_succeeds_forgets_the_slip():
+    end = stuck_tube(slots=0xE)
+    ok = list(ERR7)
+    ok[3], ok[5] = 0, END.crc8([3, 0, 0x11])
+    drive(end, (0, ERR7))
+    assert end.clearer.slips == {1: 1}
+    drive(end, (0, bytes(ok)))
+    assert end.clearer.slips == {}
+
+
+def test_one_slip_leaves_one_try_at_rest():
+    end = stuck_tube(slots=0xE)
+    drive(end, (0, ERR7), (0, ERR5))
+    assert end.ran[-1] == REWIND_STUCK
 
 
 def test_each_key849_gives_the_end_time_for_the_next():
