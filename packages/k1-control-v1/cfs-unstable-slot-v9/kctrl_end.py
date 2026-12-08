@@ -302,6 +302,7 @@ class ClearTube:
                     self.sighted[addr] = (slot, now)
                 if slot is None:
                     looked = True
+                    self.revive(addr)
                     return
                 # A load from the screen passes here too: only a filament that
                 # stays there is stuck. An error of the board needs no proof.
@@ -339,6 +340,32 @@ class ClearTube:
                 self.next[addr] = end.reactor.monotonic() + (0. if again else self.COOLDOWN)
             if again:
                 self.schedule(addr, self.COOLDOWN)
+
+    def revive(self, addr):
+        """A slot that reads present again takes its place back in the relay.
+
+        A blind sensor makes the stock module call the slot empty (vender none)
+        and drop it from the spare groups; material and colour stay known.
+        """
+        end = self.end
+        state = end._status('print_stats').get('state')
+        if (end.phase in ACTIVE or state in ('printing', 'paused')
+                or end.printer.lookup_object('virtual_sdcard').is_active()):
+            return
+        unit = end._status('box').get('T%d' % addr) or {}
+        fields = [unit.get(name) for name in ('vender', 'material_type', 'color_value')]
+        if any(not isinstance(f, (list, tuple)) or len(f) != 4 for f in fields):
+            return
+        lost = [i for i in range(4) if fields[0][i] == 'none'
+                and not any(str(f[i]) in ('-1', 'None', 'none', '') for f in fields[1:])]
+        mask = end._sensor_mask(addr, SLOT_SENSORS) if lost else None
+        back = ['ABCD'[i] for i in lost if mask is not None and mask & BITS['ABCD'[i]]]
+        for letter in back:
+            end.gcode.run_script_from_command(
+                'BOX_MODIFY_TN_DATA ADDR=%d NUM=%s PART=vender DATA=unknown' % (addr, letter))
+        if back:
+            end.gcode.run_script_from_command('BOX_UPDATE_SAME_MATERIAL_LIST')
+            logging.info('kctrl_end: CFS %d slots %s back in the relay', addr, ''.join(back))
 
     def clear(self, addr, slot):
         end, bit = self.end, BITS[slot[2]]

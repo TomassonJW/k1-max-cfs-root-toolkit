@@ -4,8 +4,8 @@
 
 Document 115. Point de reprise :
 1. relire la prochaine insertion de Thomas : `kctrl_end.tube`, `tubes_cleared` ;
-2. une fiche matière effacée (insertion, ou redémarrage sur case aveugle) retire
-   la case du relais : rien ne la remet seule.
+2. une case aveugle au lancement d'une impression reste hors du relais jusqu'à
+   ce qu'elle se relise présente ; relire le premier vrai relais.
 
 ## 7 décembre, 19:21 - V9 posée, imprimante prête
 
