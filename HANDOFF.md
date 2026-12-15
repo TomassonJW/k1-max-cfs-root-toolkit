@@ -1,5 +1,9 @@
 # HANDOFF — index de reprise
 
+## 15 décembre, 03:37 - V9.4 et boutons posés, machine prête
+
+Retour arrière des deux fichiers : `/usr/data/k1-control-v1/backups/cfs-v9-4-et-boutons`.
+
 ## 15 décembre - V9.4, fin sur case aveugle
 
 Document 115. Point de reprise : relire la prochaine fin sur B
