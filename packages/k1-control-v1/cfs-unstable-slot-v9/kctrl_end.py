@@ -71,6 +71,13 @@ SLOT_SENSORS, TUBES = 0, 1
 REFILL = 'BOX_CHECK_MATERIAL_REFILL'
 REFILL_WINDOW = 15.
 SLOT_WAIT = 300.
+# At the end a blind slot sensor no longer keeps the filament in the head
+# (Thomas, 15 December 2026): a short wait, the cut, then the common motor pulls
+# until the sensor wakes, as the rest-time ClearTube does.
+END_SLOT_WAIT = 60.
+WAKE_PULLS = 8
+WAKE_ROUNDS = 4
+WAKE_PAUSE = 60.
 REWINDS = 4
 # Rewinds that may turn the motor for nothing (key849): the first, one more.
 # 8 December 2026: the spool slipped and the filament piled up in the box.
@@ -514,6 +521,7 @@ class KctrlEnd:
     refill_until = 0.
     phase, run = 'idle', None
     rewind_refused = False
+    woken = 0
     refusals = 0
     exchanging = False
     slot_waits = 0
@@ -928,11 +936,11 @@ class KctrlEnd:
         self._check(run)
         return mask is None or bool(mask & BITS[run['route'][2]])
 
-    def _wait_slot(self, run):
+    def _wait_slot(self, run, wait=SLOT_WAIT):
         # The wait is added to the end's own deadline, then what is left of it
         # is taken back: cut and rewind keep the time they always had.
-        limit = self.reactor.monotonic() + SLOT_WAIT
-        run['deadline'] += SLOT_WAIT
+        limit = self.reactor.monotonic() + wait
+        run['deadline'] += wait
         while True:
             seen = self._slot_seen(run)
             now = self.reactor.monotonic()
@@ -1320,32 +1328,20 @@ class KctrlEnd:
         # only that answer is asked again, with the slow move overlapping it.
         commands = ('M83', 'M221 S100', 'G1 E-20 F5000', 'M400', 'G1 E-15 F120')
         for attempt in range(REWINDS):
-            if not self._wait_slot(run):
-                if attempt:
+            if not self._slot_seen(run):
+                if commands[2:3] == ('G1 E-20 F5000',):
+                    # Out of the gears first: the pull must not fight them.
+                    self._withdraw(run, commands + ('M400',))
+                    commands = ('M83', 'M221 S100', 'G1 E-15 F120')
+                if not self._wake_slot(run):
                     raise EndRefused('slot_sensor_empty')
-                raise SlotGone()
             self.rewind_refused = False
             # Stock Tn_Extrude drains the fast -20 mm move. The following slow
             # -15 mm move MUST remain queued while the CFS withdrawal starts.
             # A barrier there removed overlap in the physical key849 trial.
             # Exact installed stock distances/speeds, but no stock temperature
             # floor, no hidden XYZ and no combined BOX_RETRUDE_MATERIAL call.
-            self._script(run, 'SAVE_GCODE_STATE NAME=kctrl_end_withdraw')
-            try:
-                for command in commands:
-                    self._unchanged_route(run)
-                    extruder = self._status('extruder')
-                    actual = extruder.get('temperature')
-                    if (extruder.get('target') != run['target']
-                            or extruder.get('can_extrude') is not True
-                            or type(actual) not in (int, float) or not math.isfinite(actual)
-                            or abs(actual - run['target']) > 5.):
-                        raise EndRefused('temperature_changed_during_withdraw')
-                    self._script(run, command)
-            finally:
-                # Restore parser state only; MOVE=0 can never raise the bed.
-                self.gcode.run_script_from_command(
-                    'RESTORE_GCODE_STATE NAME=kctrl_end_withdraw MOVE=0')
+            self._withdraw(run, commands)
             self._unchanged_route(run)
             # G-code wrappers discard the boolean transport result. Call these
             # same elementary methods directly and require an explicit True ACK.
@@ -1413,6 +1409,50 @@ class KctrlEnd:
                 raise EndRefused('rewind_not_confirmed')
             self.reactor.pause(min(now + .1, deadline))
 
+    def _withdraw(self, run, commands):
+        self._script(run, 'SAVE_GCODE_STATE NAME=kctrl_end_withdraw')
+        try:
+            for command in commands:
+                self._unchanged_route(run)
+                extruder = self._status('extruder')
+                actual = extruder.get('temperature')
+                if (extruder.get('target') != run['target']
+                        or extruder.get('can_extrude') is not True
+                        or type(actual) not in (int, float) or not math.isfinite(actual)
+                        or abs(actual - run['target']) > 5.):
+                    raise EndRefused('temperature_changed_during_withdraw')
+                self._script(run, command)
+        finally:
+            # Restore parser state only; MOVE=0 can never raise the bed.
+            self.gcode.run_script_from_command(
+                'RESTORE_GCODE_STATE NAME=kctrl_end_withdraw MOVE=0')
+
+    def _wake_slot(self, run):
+        """Short pulls of the common motor, which asks no slot sensor.
+
+        Thomas, 15 December 2026: the sensor of B usually comes back once the
+        spool is pulled. Head already cut and backed out of the gears.
+        """
+        addr = int(run['route'][1])
+        motor = 'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=%d ACTION=%%s' % addr
+        self._script(run, 'BOX_ERROR_CLEAR')
+        self._script(run, 'BOX_SET_BOX_MODE ADDR=%d MODE=IDLE NUM=0' % addr)
+        for round_ in range(WAKE_ROUNDS):
+            # Between rounds the sensor may come back alone (277 s on 14 December).
+            if round_ and self._wait_slot(run, WAKE_PAUSE):
+                return True
+            for _ in range(WAKE_PULLS):
+                try:
+                    self._script(run, motor % 'RETRUDE')
+                    self.reactor.pause(self.reactor.monotonic() + 1.)
+                finally:
+                    self.gcode.run_script_from_command(motor % 'STOP')
+                if self._slot_seen(run):
+                    self.woken += 1
+                    logging.info('kctrl_end: slot sensor of %s woken by a pull', run['route'])
+                    return True
+        return False
+
     def _finish(self, run):
         try:
             while self._busy():
@@ -1446,9 +1486,7 @@ class KctrlEnd:
                         raise EndRefused('temperature_target_changed')
                     if not self._slot_seen(run):
                         self._step_aside(run)
-                        if not self._wait_slot(run):
-                            self._keep_head(run)
-                            return
+                        run['blind'] = not self._wait_slot(run, END_SLOT_WAIT)
                     self._script(run, 'SET_FILAMENT_SENSOR SENSOR=filament_sensor_2 ENABLE=0')
                     self.phase = 'heating'
                     # Keep the already-approved print target; do not invent a
@@ -1560,11 +1598,11 @@ class KctrlEnd:
                 'retained': bool(self.run and self.run.get('retained')),
                 'auto_refill_saved': self.refill_saved,
                 'auto_refill_restore_pending': self.refill_pending,
-                'physical_validation': False, 'revision': 'cfs-unstable-slot-v9.3',
+                'physical_validation': False, 'revision': 'cfs-unstable-slot-v9.4',
                 'shield': self.shield, 'cfs_errors_masked': self.masked,
                 'stock_flush_refused': self.flush_refused,
                 'slot_waits': self.slot_waits, 'exchange': self.exchanging,
-                'rewinds_retried': self.refusals, 'relay_shield': self.refill is not None,
+                'rewinds_retried': self.refusals, 'slots_woken': self.woken, 'relay_shield': self.refill is not None,
                 'swallow': self.swallow.last if self.swallow else None,
                 'tube': self.clearer.last if self.clearer else None,
                 'tubes_cleared': self.clearer.count if self.clearer else 0,

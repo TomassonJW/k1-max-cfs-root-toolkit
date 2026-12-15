@@ -1,5 +1,13 @@
 # STATE
 
+## 15 décembre, 01:50 - fin sur case aveugle : coupe et rembobinage quand même (V9.4)
+
+Décision de Thomas : une fin ne garde plus jamais le filament en tête parce que
+le capteur de case le lit absent. V9.4 : 60 s d'attente, coupe, recul, puis
+tractions courtes du moteur commun jusqu'au réveil du capteur, puis rembobinage
+normal. Prête et testée ; pose automatique au repos après l'impression en cours.
+Document 115.
+
 ## 8 décembre, 17:13 - bobine C qui patinait, V9.3 posée
 
 Thomas a vu le CFS tirer le fil de C sans entraîner la bobine : fil entassé dans
