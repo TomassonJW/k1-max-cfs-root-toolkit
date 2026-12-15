@@ -1,5 +1,13 @@
 # STATE
 
+## 15 décembre, 03:37 - V9.4 et boutons posés, T1B rembobiné
+
+Fin de Cardholder x3 vers 03:30 sous V9.3 : case B aveugle, T1B gardé en tête.
+03:34, REMBOBINER (version en service) : capteur réveillé, T1B rembobiné, tête
+vide. 03:37, V9.4 et bouton REMBOBINER pour case aveugle posés au repos par le
+surveillant. Tête et tubes vides, chauffes à zéro. Pas encore vu : une fin ou un
+REMBOBINER sur case qui reste aveugle (tractions). Documents 115 et 116.
+
 ## 15 décembre, 01:50 - fin sur case aveugle : coupe et rembobinage quand même (V9.4)
 
 Décision de Thomas : une fin ne garde plus jamais le filament en tête parce que
