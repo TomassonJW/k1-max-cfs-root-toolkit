@@ -82,22 +82,40 @@ def test_the_end_waits_off_the_part_then_rewinds(back):
     assert p.obj['toolhead'].moves == ASIDE + [RELEASE]
 
 
-def test_a_slot_that_never_comes_back_keeps_the_filament_uncut():
+# 15 December 2026, Thomas: a blind slot never keeps the filament in the head.
+PULL_B = 'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=1 ACTION=RETRUDE'
+STOP_B = 'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=1 ACTION=STOP'
+
+
+def test_a_blind_slot_is_cut_then_pulled_awake():
+    p, c = job(lambda p: 0xE if PULL_B in p.gcode.scripts else 0xC)
+    v5.base.finish(p, c)
+    s = p.gcode.scripts
+    assert c.phase == 'complete' and not c.failure and not p.shutdowns
+    assert s.index('BOX_CUT_MATERIAL') < s.index('G1 E-20 F5000') < s.index(PULL_B) < s.index(v5.REWIND)
+    assert s.count(PULL_B) == 1 and s.index(STOP_B) > s.index(PULL_B) and s.count('G1 E-20 F5000') == 1
+    assert s.count('G1 E-15 F120') == 2 and c.get_status()['slots_woken'] == 1
+    assert c.get_status()['retained'] is False and 'tete vide' in p.gcode.messages[-1]
+    assert p.obj['extruder'].status['target'] == 0 and v5.v4.gate_released(c)
+
+
+def test_lost_after_the_cut_is_pulled_awake_too():
+    def slots(p):
+        s = p.gcode.scripts
+        return 0xE if 'BOX_CUT_MATERIAL' not in s or PULL_B in s else 0xC
+    p, c = job(slots)
+    v5.base.finish(p, c)
+    assert c.phase == 'complete' and not c.failure and p.gcode.scripts.count(v5.REWIND) == 1
+
+
+def test_a_slot_that_never_wakes_fails_hot_free_and_cut():
     p, c = job(0xC)
     v5.base.finish(p, c)
-    assert c.phase == 'complete' and not c.failure and not p.shutdowns
-    assert 'BOX_CUT_MATERIAL' not in p.gcode.scripts and v5.REWIND not in p.gcode.scripts
-    assert 'T1B garde en tete' in p.gcode.messages[-1]
-    assert p.obj['extruder'].status['target'] == 0 and v5.v4.gate_released(c)
-    assert p.obj['box'].status['auto_refill'] == 1
-
-
-def test_lost_for_good_after_the_cut_keeps_the_filament():
-    p, c = job(lambda p: 0xC if 'BOX_CUT_MATERIAL' in p.gcode.scripts else 0xE)
-    v5.base.finish(p, c)
-    assert c.phase == 'complete' and not c.failure and v5.REWIND not in p.gcode.scripts
-    assert 'G1 E-20 F5000' not in p.gcode.scripts and c.get_status()['retained'] is True
-    assert p.obj['extruder'].status['target'] == 0 and v5.v4.gate_released(c)
+    s = p.gcode.scripts
+    assert c.phase == 'failed' and 'slot_sensor_empty' in c.failure and not p.shutdowns
+    assert 'BOX_CUT_MATERIAL' in s and v5.REWIND not in s
+    assert s.count(PULL_B) == s.count(STOP_B) == END.WAKE_ROUNDS * END.WAKE_PULLS
+    assert p.obj['extruder'].status['target'] == 0
 
 
 @pytest.mark.parametrize('refusals', [1, 3])
