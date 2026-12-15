@@ -182,11 +182,26 @@ def test_a_blind_slot_is_woken_before_heating():
     assert rig.said[-1].endswith('chauffes coupees')
 
 
-def test_a_dead_slot_heats_and_cuts_nothing():
-    rig = Rig(slots=0xC, wakes=99)
+PULL_B = 'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=1 ACTION=RETRUDE'
+
+
+def test_a_blind_slot_is_cut_then_pulled_awake():
+    # 15 December 2026: the slack pulls fail, the cut goes on, pulls wake it.
+    rig = Rig(slots=0xC, wakes=4)
     rig.press('KCTRL_REWIND')
-    assert not any(line.startswith(('M109', 'BOX_CUT', 'G28', 'G1')) for line in rig.ran)
-    assert rig.slack == 3
+    ran = rig.ran
+    assert ran.index('BOX_CUT_MATERIAL') < ran.index('G1 E-20 F5000') < ran.index(PULL_B)
+    assert ran.index(PULL_B) < ran.index(REWIND) and ran.count(PULL_B) == 1
+    assert ran.count('G1 E-20 F5000') == 1 and ran.count('G1 E-15 F120') == 2
+    assert rig.said[-1] == 'K1 Control: T1B rembobine, tete vide, chauffes coupees'
+
+
+def test_a_dead_slot_is_cut_and_left_cold():
+    rig = Rig(slots=0xC, wakes=999)
+    rig.press('KCTRL_REWIND')
+    assert 'BOX_CUT_MATERIAL' in rig.ran and REWIND not in rig.ran
+    assert rig.ran.count(PULL_B) == BUT.PULLS * BUT.ROUNDS
+    assert rig.ran[-1] == 'TURN_OFF_HEATERS' and 'DEBLOQUER' in rig.said[-1]
 
 
 @pytest.mark.parametrize('cut', [(), CUT[:2], ('!! can not cut material',) + CUT])

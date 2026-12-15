@@ -18,3 +18,13 @@ Z n'est pas palpé : plateau dégagé.
 
 Retour arrière : `/usr/data/k1-control-v1/backups/cfs-buttons-v1/` (`printer.cfg`,
 `kctrl_end.py`), ôter `kctrl_buttons.py` et le cfg, redémarrer Klipper au repos.
+
+## 15 décembre 2026 : REMBOBINER sur case aveugle
+
+- [DÉCISION de Thomas] Un capteur de case qui ne voit plus le filament ne bloque
+  plus le retrait, sur toute case.
+- [FAIT] Le bouton ne refuse plus : il coupe, recule de 35 mm, puis tire par
+  coups de 1 s (huit par série, quatre séries, 30 s entre deux) jusqu'au réveil
+  du capteur, puis rembobine. Capteur jamais revenu : filament coupé, chauffes
+  coupées, message « DEBLOQUER, puis REMBOBINER ».
+- [À VOIR] Premier usage réel.
