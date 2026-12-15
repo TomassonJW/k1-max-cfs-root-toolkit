@@ -19,6 +19,9 @@ LOW_Z = 35.
 PLA = '000001'
 HOT_PLA, HOT_OTHER = 220, 240
 SLOT_WAIT = 60.
+# 15 December 2026, Thomas: a blind slot sensor never stops a rewind. After the
+# cut and the retract, short pulls of the common motor wake it.
+PULLS, ROUNDS, ROUND_PAUSE = 8, 4, 30.
 
 
 class Refused(Exception):
@@ -156,9 +159,8 @@ class KctrlButtons:
         if not head:
             self._from_tube(end, slot)
             return
-        if not self._wake(end, slot):
-            raise Refused('le capteur de %s ne voit pas le filament : le bouger a l entree de la '
-                          'case, puis recommencer' % slot)
+        # Blind or not, the cut goes on: the pulls after it wake the sensor.
+        self._wake(end, slot)
         try:
             self._hot_rewind(end, slot, route)
         finally:
@@ -179,6 +181,23 @@ class KctrlButtons:
                              'BOX_RETRUDE_PROCESS ADDR=%s NUM=0 TRIGGER=BUFFER' % slot[1])
             self._pause(2.)
         return True
+
+    def _pull_awake(self, end, slot):
+        motor = 'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=%s ACTION=%%s' % slot[1]
+        self._script('BOX_ERROR_CLEAR', 'BOX_SET_BOX_MODE ADDR=%s MODE=IDLE NUM=0' % slot[1])
+        for round_ in range(ROUNDS):
+            if round_:
+                self._pause(ROUND_PAUSE)
+            for _ in range(PULLS):
+                try:
+                    self._script(motor % 'RETRUDE')
+                    self._pause(1.)
+                finally:
+                    self._script(motor % 'STOP')
+                if self._seen(end, slot):
+                    logging.info('kctrl_buttons: slot sensor of %s woken by a pull', slot)
+                    return True
+        return self._seen(end, slot)
 
     def _hot(self, slot):
         types = (self._status('box').get('T' + slot[1]) or {}).get('material_type')
@@ -212,15 +231,21 @@ class KctrlButtons:
             self._script('BOX_CUT_MATERIAL', 'M400')
             if not self.proof.cut_confirmed:
                 raise Refused('la coupe n est pas confirmee, %s reste en tete' % slot)
-            if not self._wake(end, slot):
-                raise Refused('coupe faite, mais le capteur de %s a lache : recommencer' % slot)
+            retract = ('M83', 'M221 S100', 'G1 E-20 F5000', 'M400', 'G1 E-15 F120')
+            if not self._seen(end, slot):
+                # Out of the gears first: the pull must not fight them.
+                self._script(*(retract + ('M400',)))
+                if not self._pull_awake(end, slot):
+                    raise Refused('coupe faite, mais le capteur de %s ne revient pas : '
+                                  'DEBLOQUER, puis REMBOBINER' % slot)
+                retract = ('M83', 'M221 S100', 'G1 E-15 F120')
             # No M400 after the slow pull: it must overlap the CFS withdrawal,
             # or the gears keep the filament (key849).
-            self._script('M83', 'M221 S100', 'G1 E-20 F5000', 'M400', 'G1 E-15 F120',
+            self._script(*(retract + (
                          'BOX_SET_BOX_MODE ADDR=%s MODE=IDLE NUM=0' % addr,
                          'BOX_CTRL_CONNECTION_MOTOR_ACTION ADDR=%s ACTION=STOP' % addr,
                          'BOX_RETRUDE_PROCESS ADDR=%s NUM=%s TRIGGER=MATERIAL' % (addr, slot[2]),
-                         'M400')
+                         'M400')))
         finally:
             self.proof = None
             self._script('TURN_OFF_HEATERS')
