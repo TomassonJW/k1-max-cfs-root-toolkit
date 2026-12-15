@@ -1,5 +1,11 @@
 # HANDOFF — index de reprise
 
+## 15 décembre - V9.4, fin sur case aveugle
+
+Document 115. Point de reprise : relire la prochaine fin sur B
+(`kctrl_end.slots_woken`, journal `woken by a pull`). Retour arrière (V9.3) :
+`/usr/data/k1-control-v1/backups/cfs-unstable-slot-v9-4/kctrl_end.py`.
+
 ## 8 décembre, 17:13 - V9.3 posée
 
 Document 115. Point de reprise : si C patine encore, voir si le défaut suit la

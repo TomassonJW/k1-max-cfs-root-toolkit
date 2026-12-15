@@ -84,3 +84,19 @@ remplacement se lit vide à tort, le relais stock finira en pause.
   moteur, garde ses quatre essais.
 - [FAIT] Posée au repos à 17:13, `kctrl_end.revision` relue. Limite vérifiée par
   les tests seulement.
+
+## V9.4, 15 décembre 2026 : la fin passe outre une case aveugle
+
+- [FAIT] 11 décembre, 09:21 : fin sur T1B, case lue vide 300 s, filament gardé
+  en tête. 14 décembre, 22:22 : même attente, capteur revenu après 277 s, puis
+  coupe et rembobinage réussis.
+- [DÉCISION de Thomas] Une fin coupe et rembobine même si la case ne voit pas
+  le filament ; une traction réveille souvent le capteur.
+- [FAIT] V9.4 : 60 s d'attente à l'écart de la pièce, puis coupe et recul de
+  35 mm (hors des engrenages), puis jusqu'à quatre séries de huit tractions de
+  1 s du moteur commun, 60 s d'attente entre deux séries. Capteur revenu :
+  rembobinage normal. Jamais revenu : fin en échec, filament coupé, chauffes
+  coupées ; le dégagement au repos ou DEBLOQUER prend la suite.
+- [HYPOTHÈSE] 35 mm de recul suffisent à sortir le filament des engrenages
+  avant la première traction ; la séquence stock compte sur cette distance.
+- [À VOIR] Première fin réelle sur case aveugle (`slots_woken`).
