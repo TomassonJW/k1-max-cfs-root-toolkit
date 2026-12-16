@@ -59,9 +59,17 @@ Pas encore vu : une vraie reprise et un changement de couleur avec ce paquet.
 - 17:14, pose : `check`, `install`, `validate` réussis. Les deux révisions sont lues
   dans Klipper, décalages à zéro.
 
-Défaut trouvé, non corrigé : REMBOBINER n'appartient pas aux étapes de fin que
-`cfs-sensor-guard-v2` laisse pousser. Dans les 15 min après une impression, une
-poussée nette de plus de 1 mm pendant sa coupe arrête la machine.
+Rectificatif : REMBOBINER avait été noté ici comme risquant un arrêt d'urgence dans
+les 15 min après une impression. C'est démenti par le journal du 15 décembre : garde
+ouverte à 03:27:47, REMBOBINER à 03:34:38, T1B rembobiné à 03:36:17 sans arrêt. Le
+16 décembre, l'extrudeur a reculé de 43 mm en tout, dont 35 mm commandés par le
+bouton : la coupe recule de 8 mm, elle ne pousse pas. Le bouton n'est pas modifié et
+il n'y a pas à attendre. Inconnue : une coupe ratée que le module d'usine recommence.
+
+Reste à corriger : `START_PRINT` remet le décalage Z mais ni X ni Y. Un décalage X/Y
+oublié survit donc jusqu'à la fin de l'impression suivante. `kctrl_end.tube` à
+`error: cfs_not_ready` après un redémarrage est une lecture faite avant la réponse du
+CFS, conservée à l'affichage ; les lectures suivantes ont lieu normalement.
 
 Leçon : un décalage X/Y ajouté en cours d'impression doit rester sous 0,25 mm en X,
 ou être remis à zéro avant la fin du fichier.
