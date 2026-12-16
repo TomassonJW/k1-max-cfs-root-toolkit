@@ -1,5 +1,16 @@
 # HANDOFF — index de reprise
 
+## 16 décembre, 13:10 - `bin-front-guard-v1` prêt, à poser
+
+Document 119, ADR-087. Point de reprise, impression finie et machine au repos :
+1. remettre le décalage à zéro : `SET_GCODE_OFFSET X=0 Y=0` (X 0,27 / Y 0,10
+   en service pour cette pièce ; `START_PRINT` ne remet que Z) ;
+2. avec l'accord de Thomas, `deploy.py check`, `install`, `validate` ;
+3. relire la première reprise et le premier changement de couleur
+   (`kctrl_purge_guard.denied`, `bin_front`, `bed_kept`).
+Avant la pose, si le CFS s'arrête : ni « Réessayer » ni « Reprendre ».
+PR 129 (`relay-grip-v3`) reste en attente, à refaire sur cette version.
+
 ## 15 décembre, 03:37 - V9.4 et boutons posés, machine prête
 
 Retour arrière des deux fichiers : `/usr/data/k1-control-v1/backups/cfs-v9-4-et-boutons`.

@@ -28,6 +28,8 @@ le filament ; une fin sur case lue vide garde le filament en tête. La V8
 (ADR-084, document 114) avale seule un filament inséré au repos. La V9
 (ADR-085, document 115) attend un capteur de case instable, 300 s au plus,
 en impression ; au repos, la V9.1 rembobine un filament resté dans le tube.
+Devant le bac (X175-220, Y au-delà de 280), un plateau baissé ne remonte jamais
+sous 30 mm ; toute reprise part de Y273 (ADR-087, document 119, prêt, non posé).
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 

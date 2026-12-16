@@ -1,5 +1,12 @@
 # STATE
 
+## 16 décembre, 13:10 - plateau remonté dans le bac, impression sauvée, correctif prêt
+
+Reprise par « Réessayer » : plateau remonté de 35 à 2 mm devant le bac, hauteur
+perdue. Impression sauvée sans redémarrage, reprise à 12:48, en cours.
+Correctif `bin-front-guard-v1` prêt et testé hors imprimante, **non posé** : il
+attend la fin de la pièce et l'accord de Thomas. ADR-087, document 119.
+
 ## 15 décembre, 03:37 - V9.4 et boutons posés, T1B rembobiné
 
 Fin de Cardholder x3 vers 03:30 sous V9.3 : case B aveugle, T1B gardé en tête.
