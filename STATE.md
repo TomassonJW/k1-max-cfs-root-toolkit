@@ -1,5 +1,12 @@
 # STATE
 
+## 16 décembre, 01:42 - relais vers C raté, impression reprise
+
+B vide, relais vers C bloqué : biseau qui butait à l'entrée de la buse, recoupé
+par Thomas. Un « Reprendre » a purgé et relancé ; température remise de 195 à
+200 °C à la main. Correctif relay-grip-v3 (ADR-086, document 118) construit et
+testé hors imprimante, **pas posé** : il attend le repos.
+
 ## 15 décembre, 03:37 - V9.4 et boutons posés, T1B rembobiné
 
 Fin de Cardholder x3 vers 03:30 sous V9.3 : case B aveugle, T1B gardé en tête.

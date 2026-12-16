@@ -1,5 +1,12 @@
 # HANDOFF — index de reprise
 
+## 16 décembre - relais vers C débloqué, relay-grip-v3 prêt à poser
+
+Document 118, ADR-086. Impression reprise à 01:42 sur C. Point de reprise :
+poser `packages/k1-control-v1/relay-grip-v3/kctrl_start.py` **machine au repos**
+(README du paquet), puis relire le prochain relais (`kctrl_start.relay.last`,
+journal `presented again`).
+
 ## 15 décembre, 03:37 - V9.4 et boutons posés, machine prête
 
 Retour arrière des deux fichiers : `/usr/data/k1-control-v1/backups/cfs-v9-4-et-boutons`.
