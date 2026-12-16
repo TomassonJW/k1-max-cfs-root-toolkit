@@ -1,15 +1,14 @@
 # HANDOFF — index de reprise
 
-## 16 décembre, 13:10 - `bin-front-guard-v1` prêt, à poser
+## 16 décembre, 17:14 - `bin-front-guard-v1` posé, machine prête
 
-Document 119, ADR-087. Point de reprise, impression finie et machine au repos :
-1. remettre le décalage à zéro : `SET_GCODE_OFFSET X=0 Y=0` (X 0,27 / Y 0,10
-   en service pour cette pièce ; `START_PRINT` ne remet que Z) ;
-2. avec l'accord de Thomas, `deploy.py check`, `install`, `validate` ;
-3. relire la première reprise et le premier changement de couleur
-   (`kctrl_purge_guard.denied`, `bin_front`, `bed_kept`).
-Avant la pose, si le CFS s'arrête : ni « Réessayer » ni « Reprendre ».
-PR 129 (`relay-grip-v3`) reste en attente, à refaire sur cette version.
+Document 119, ADR-087. Point de reprise :
+1. relire le premier changement de couleur et la première reprise
+   (`kctrl_purge_guard.denied`, `bin_front`, `bed_kept`) ;
+2. à corriger : REMBOBINER ignore la garde de fin. Dans les 15 min après une
+   impression, il risque un arrêt d'urgence (document 119) ;
+3. PR 129 (`relay-grip-v3`) en attente, à refaire sur cette version.
+Retour arrière, au repos : `deploy.py rollback` dans le dossier du paquet.
 
 ## 15 décembre, 03:37 - V9.4 et boutons posés, machine prête
 

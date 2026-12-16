@@ -1,6 +1,6 @@
 # bin-front-guard-v1
 
-ADR-087, document 119. Prêt, à poser au repos avec l'accord de Thomas.
+ADR-087, document 119. Posé le 16 décembre 2026 à 17:14.
 
 | Fichier | Remplace celui de | Change |
 | --- | --- | --- |

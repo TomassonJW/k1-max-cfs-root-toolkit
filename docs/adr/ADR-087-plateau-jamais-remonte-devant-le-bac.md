@@ -1,6 +1,6 @@
 # ADR-087 - Le plateau ne remonte jamais devant le bac
 
-Date : 16 décembre 2026. Statut : prêt, essayé hors imprimante, non posé.
+Date : 16 décembre 2026. Statut : posé le 16 décembre à 17:14, reprise réelle pas encore vue.
 Complète ADR-071 (garde du bac) et ADR-081 (reprise).
 
 ## Contexte

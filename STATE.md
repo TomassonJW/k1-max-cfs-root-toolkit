@@ -1,11 +1,13 @@
 # STATE
 
-## 16 décembre, 13:10 - plateau remonté dans le bac, impression sauvée, correctif prêt
+## 16 décembre, 17:14 - `bin-front-guard-v1` posé, machine prête
 
-Reprise par « Réessayer » : plateau remonté de 35 à 2 mm devant le bac, hauteur
-perdue. Impression sauvée sans redémarrage, reprise à 12:48, en cours.
-Correctif `bin-front-guard-v1` prêt et testé hors imprimante, **non posé** : il
-attend la fin de la pièce et l'accord de Thomas. ADR-087, document 119.
+Plateau remonté dans le bac à 12:20, impression sauvée sans redémarrage et finie à
+17:07. Fin incomplète : le décalage X 0,27 du sauvetage dépassait la tolérance du
+cutter (0,25 mm). T1C rembobiné à 17:13 par REMBOBINER, décalage remis à zéro, puis
+correctif posé au repos et vérifié : Klipper prêt, aucun refus, tête et tubes vides.
+Pas encore vu : une vraie reprise et un changement de couleur avec ce paquet.
+ADR-087, document 119.
 
 ## 15 décembre, 03:37 - V9.4 et boutons posés, T1B rembobiné
 

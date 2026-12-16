@@ -1,7 +1,7 @@
 # 119 - Plateau remonté devant le bac, 16 décembre 2026
 
 Paquet : `packages/k1-control-v1/bin-front-guard-v1`. Décision : ADR-087.
-État : prêt et testé hors imprimante. **Non posé.**
+État : posé le 16 décembre à 17:14, machine au repos. Reprise réelle pas encore vue.
 
 ## Ce qui s'est passé
 
@@ -22,8 +22,8 @@ Impression multicouleur, filament rouge cassé dans le CFS. Heures du journal.
 Sans redémarrage ni arrêt de l'impression : X et Y refaits, buse nettoyée par
 Thomas, hauteur remesurée sur cinq points nus du plateau (écarts de 0,07 mm au
 plus avec le maillage) puis contrôlée sur la tour de purge. Reprise à 12:48, couche
-rouge refaite, changements suivants corrects. Un décalage X 0,27 / Y 0,10 compense
-le nouveau repère ; il est à remettre à zéro après cette impression.
+rouge refaite, changements suivants corrects. Un décalage X 0,27 / Y 0,10 compensait
+le nouveau repère.
 
 ## Les trois défauts et leur correction
 
@@ -47,7 +47,24 @@ le nouveau repère ; il est à remettre à zéro après cette impression.
 - Positions relevées pendant les changements de couleur de l'impression en cours :
   aucun refus par la nouvelle règle.
 
-Pas encore vu : le paquet en service sur la machine, et une vraie reprise.
+Pas encore vu : une vraie reprise et un changement de couleur avec ce paquet.
+
+## Fin de l'impression et pose
+
+- 17:07, pièce finie. Fin arrêtée après la coupe : `cutter_position_not_confirmed`.
+  Le décalage X 0,27 plaçait la tête à X38,27 ; la fin tolère 0,25 mm autour de X38.
+- Décalage remis à zéro. 17:12, garde de fin levée par
+  `KCTRL_SENSOR_GUARD_RELEASE` à la demande de Thomas, puis REMBOBINER : T1C
+  rembobiné à 17:13, tête vide, chauffes coupées.
+- 17:14, pose : `check`, `install`, `validate` réussis. Les deux révisions sont lues
+  dans Klipper, décalages à zéro.
+
+Défaut trouvé, non corrigé : REMBOBINER n'appartient pas aux étapes de fin que
+`cfs-sensor-guard-v2` laisse pousser. Dans les 15 min après une impression, une
+poussée nette de plus de 1 mm pendant sa coupe arrête la machine.
+
+Leçon : un décalage X/Y ajouté en cours d'impression doit rester sous 0,25 mm en X,
+ou être remis à zéro avant la fin du fichier.
 
 ## Pose
 
