@@ -52,3 +52,6 @@ Pas de nouvelle macro : « Reprendre » est le bouton de reprise propre.
 Refait le 16 décembre au soir sur `bin-front-guard-v1` (ADR-087), dont tous les tests
 repassent sur ce fichier. Deux fichiers posés ensemble, un seul redémarrage de
 Klipper, au repos seulement et après l'accord de Thomas. Voir le README du paquet.
+
+Posé le 17 décembre 2026 à 00:58, au repos, un redémarrage de Klipper, `validate`
+conforme. Pas encore vu en vrai : le recul à chaud.

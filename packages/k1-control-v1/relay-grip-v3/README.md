@@ -1,6 +1,6 @@
 # relay-grip-v3
 
-ADR-086, document 118. **Prêt, pas encore posé.** Se pose par-dessus `bin-front-guard-v1`.
+ADR-086, document 118. **Posé le 17 décembre 2026 à 00:58.** Se pose par-dessus `bin-front-guard-v1`.
 
 | Fichier | Remplace celui de | Change |
 | --- | --- | --- |

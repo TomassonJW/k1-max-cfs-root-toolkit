@@ -1,21 +1,22 @@
 # HANDOFF — index de reprise
 
+## 17 décembre, 00:58 - `relay-grip-v3` posé, machine prête
+
+Document 118, ADR-086. Point de reprise :
+1. relire le prochain relais ou changement de bobine : `kctrl_start.relay` (`last`,
+   `note`, `failure`) ; le recul à chaud n'a jamais servi sur la machine ;
+2. vérifier au prochain départ que les décalages X et Y sont à zéro.
+Retour arrière, au repos : `deploy.py rollback` dans
+`packages/k1-control-v1/relay-grip-v3`.
+
 ## 16 décembre, 17:14 - `bin-front-guard-v1` posé, machine prête
 
 Document 119, ADR-087. Point de reprise :
 1. relire le premier changement de couleur et la première reprise
    (`kctrl_purge_guard.denied`, `bin_front`, `bed_kept`) ;
-2. poser `relay-grip-v3`, prêt (section suivante). REMBOBINER, soupçonné à tort,
-   n'est pas à modifier (document 119).
-Retour arrière, au repos : `deploy.py rollback` dans le dossier du paquet.
-
-## 16 décembre, soir - `relay-grip-v3` prêt à poser, pas posé
-
-Document 118, ADR-086. Refait sur le `kctrl_start.py` de `bin-front-guard-v1`, avec la
-remise à zéro X/Y de `START_PRINT`. Point de reprise : machine au repos et accord de
-Thomas, puis depuis `packages/k1-control-v1/relay-grip-v3` : `deploy.py check`,
-`install`, `validate`. Contrôle à blanc du soir : fichiers conformes, refus normal
-`job_busy` (impression en cours). Retour arrière : `deploy.py rollback`.
+2. REMBOBINER, soupçonné à tort, n'est pas à modifier (document 119).
+Retour arrière, au repos : d'abord celui de `relay-grip-v3`, puis `deploy.py rollback`
+dans le dossier du paquet.
 
 ## 15 décembre, 03:37 - V9.4 et boutons posés, machine prête
 
