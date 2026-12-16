@@ -5,8 +5,8 @@
 Document 119, ADR-087. Point de reprise :
 1. relire le premier changement de couleur et la première reprise
    (`kctrl_purge_guard.denied`, `bin_front`, `bed_kept`) ;
-2. à corriger : REMBOBINER ignore la garde de fin. Dans les 15 min après une
-   impression, il risque un arrêt d'urgence (document 119) ;
+2. à corriger : `START_PRINT` ne remet pas les décalages X et Y à zéro. REMBOBINER,
+   soupçonné à tort, n'est pas à modifier (document 119) ;
 3. PR 129 (`relay-grip-v3`) en attente, à refaire sur cette version.
 Retour arrière, au repos : `deploy.py rollback` dans le dossier du paquet.
 
