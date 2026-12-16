@@ -41,3 +41,4 @@ Pas de nouvelle macro : « Reprendre » est le bouton de reprise propre.
 - Le recul à chaud n'a jamais été essayé sur la machine. Il peut suffire pour un
   bout qui accroche ; un biseau franchement mauvais demandera encore une main.
 - Validation logicielle seule.
+- Écrit avant `bin-front-guard-v1` (ADR-087) : à refaire sur cette version avant pose.

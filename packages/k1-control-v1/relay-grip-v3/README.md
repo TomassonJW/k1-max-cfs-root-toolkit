@@ -1,6 +1,11 @@
 # Relais : la tête n'accroche pas le filament (relay-grip-v3)
 
 Statut : **construit et testé hors imprimante, pas encore posé.** ADR-086, document 118.
+
+**Ne pas poser tel quel.** Depuis le 16 décembre, 17:14, le `kctrl_start.py` en
+service est celui de `bin-front-guard-v1` (ADR-087) : ce fichier-ci effacerait sa
+reprise protégée devant le bac. Reporter d'abord ses changements sur cette version.
+
 Remplace seulement `/usr/share/klipper/klippy/extras/kctrl_start.py`.
 
 - Avant (resilience-v2) : `92c3f0b078b010284517c4cc313fe9ed96fd45eb2b6a93c47ffb598edfec2736`

@@ -1,11 +1,20 @@
 # STATE
 
+## 16 décembre, 17:14 - `bin-front-guard-v1` posé, machine prête
+
+Plateau remonté dans le bac à 12:20, impression sauvée sans redémarrage et finie à
+17:07. Fin incomplète : le décalage X 0,27 du sauvetage dépassait la tolérance du
+cutter (0,25 mm). T1C rembobiné à 17:13 par REMBOBINER, décalage remis à zéro, puis
+correctif posé au repos et vérifié : Klipper prêt, aucun refus, tête et tubes vides.
+Pas encore vu : une vraie reprise et un changement de couleur avec ce paquet.
+ADR-087, document 119.
+
 ## 16 décembre, 01:42 - relais vers C raté, impression reprise
 
 B vide, relais vers C bloqué : biseau qui butait à l'entrée de la buse, recoupé
 par Thomas. Un « Reprendre » a purgé et relancé ; température remise de 195 à
 200 °C à la main. Correctif relay-grip-v3 (ADR-086, document 118) construit et
-testé hors imprimante, **pas posé** : il attend le repos.
+testé hors imprimante, **pas posé** : à refaire sur `bin-front-guard-v1` d'abord.
 
 ## 15 décembre, 03:37 - V9.4 et boutons posés, T1B rembobiné
 

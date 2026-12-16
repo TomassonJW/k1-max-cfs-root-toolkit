@@ -1,11 +1,21 @@
 # HANDOFF — index de reprise
 
-## 16 décembre - relais vers C débloqué, relay-grip-v3 prêt à poser
+## 16 décembre, 17:14 - `bin-front-guard-v1` posé, machine prête
 
-Document 118, ADR-086. Impression reprise à 01:42 sur C. Point de reprise :
-poser `packages/k1-control-v1/relay-grip-v3/kctrl_start.py` **machine au repos**
-(README du paquet), puis relire le prochain relais (`kctrl_start.relay.last`,
-journal `presented again`).
+Document 119, ADR-087. Point de reprise :
+1. relire le premier changement de couleur et la première reprise
+   (`kctrl_purge_guard.denied`, `bin_front`, `bed_kept`) ;
+2. à corriger : REMBOBINER ignore la garde de fin. Dans les 15 min après une
+   impression, il risque un arrêt d'urgence (document 119) ;
+3. PR 129 (`relay-grip-v3`) en attente, à refaire sur cette version.
+Retour arrière, au repos : `deploy.py rollback` dans le dossier du paquet.
+
+## 16 décembre - relais vers C débloqué, relay-grip-v3 à refaire avant pose
+
+Document 118, ADR-086. Impression reprise à 01:42 sur C. **Ne pas poser tel quel** :
+`relay-grip-v3/kctrl_start.py` part de `resilience-v2` et effacerait la reprise
+protégée de `bin-front-guard-v1` (ADR-087). Point de reprise : reporter ses
+changements sur le `kctrl_start.py` en service, retester, puis poser au repos.
 
 ## 15 décembre, 03:37 - V9.4 et boutons posés, machine prête
 

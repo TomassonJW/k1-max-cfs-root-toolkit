@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "name": "bin-front-guard-v1",
+ "adr": "ADR-087",
+ "document": "docs/119-plateau-remonte-devant-le-bac.md",
+ "files": [
+  {
+   "name": "kctrl_start_policy.py",
+   "before_sha256": "27ab49cccc78f0b335d133dd77eee2a92c6c8f9667e0f05f99075d0f691d264f",
+   "sha256": "24466995c22d4c7e255d202ab555b1922be00f5fc40e8cd303e32567cd62f9c0"
+  },
+  {
+   "name": "kctrl_purge_guard.py",
+   "before_sha256": "8c637cc4bf5724c4fb589c7e91ef0e5fc53f700934de0284fc1db20a3f7e1e9a",
+   "sha256": "92aa2efca450221cf582b97eb78ba636e9906edf2c73e14980866d05bc5338ca"
+  },
+  {
+   "name": "kctrl_start.py",
+   "before_sha256": "92c3f0b078b010284517c4cc313fe9ed96fd45eb2b6a93c47ffb598edfec2736",
+   "sha256": "5b3128b8acbbef0981d3eb67096fb696b6bba9fb77b61618712ad3829687026d"
+  }
+ ],
+ "protected": {
+  "/usr/share/klipper/klippy/extras/kctrl_start_context.py": "8b6896eb7bea4b4e157441539eb497ef18f4ea1ea640041e54e4d0581c05d273",
+  "/usr/share/klipper/klippy/extras/kctrl_bin_motion.py": "2f388f0ffcfaf7be3b1bf3f49f3da5045a0dc4baedd4823e60aa26354e98a8a8",
+  "/usr/share/klipper/klippy/extras/kctrl_end.py": "06f1603c94114cdc52d65f2f9000a03af4fe2e576b0dc622bf71e30a78d5c48b"
+ },
+ "installer_sha256": "0f6036f78cd27969ecee5cf034b1b7ac7f13fca24f78c457c22110e665ff6dc0"
+}
