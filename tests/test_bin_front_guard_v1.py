@@ -64,6 +64,11 @@ BEFORE = 'purge_bed_raised_in_front_of_bin'
 
 @pytest.fixture(autouse=True)
 def new_module(monkeypatch, request):
+    adopt(monkeypatch, request)
+
+
+def adopt(monkeypatch, request):
+    """Point every suite at this module; a later package patches it first."""
     monkeypatch.setattr(prev, 'module', module)
     monkeypatch.setattr(prev, 'policy', policy)
     monkeypatch.setattr(prev, 'PACKAGE', PACKAGE)

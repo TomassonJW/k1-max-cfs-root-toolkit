@@ -34,6 +34,9 @@ on ne sait pas ce qui y a écrit 195. Corrigé à la main en moins d'une minute.
 4. Si rien n'y fait, le message dit quoi faire : recouper le bout net en biais,
    le renfoncer à fond, appuyer sur Reprendre.
 
+5. `START_PRINT` remet aussi les décalages X et Y à zéro, avant tout mouvement. Un
+   décalage oublié décalait la pièce suivante et faisait rater sa fin (document 119).
+
 Pas de nouvelle macro : « Reprendre » est le bouton de reprise propre.
 
 ## Limites
@@ -41,4 +44,11 @@ Pas de nouvelle macro : « Reprendre » est le bouton de reprise propre.
 - Le recul à chaud n'a jamais été essayé sur la machine. Il peut suffire pour un
   bout qui accroche ; un biseau franchement mauvais demandera encore une main.
 - Validation logicielle seule.
-- Écrit avant `bin-front-guard-v1` (ADR-087) : à refaire sur cette version avant pose.
+- Un décalage X ajouté pendant une impression peut toujours faire rater la fin de
+  cette même impression s'il dépasse 0,25 mm : seul le départ suivant est nettoyé.
+
+## Pose
+
+Refait le 16 décembre au soir sur `bin-front-guard-v1` (ADR-087), dont tous les tests
+repassent sur ce fichier. Deux fichiers posés ensemble, un seul redémarrage de
+Klipper, au repos seulement et après l'accord de Thomas. Voir le README du paquet.

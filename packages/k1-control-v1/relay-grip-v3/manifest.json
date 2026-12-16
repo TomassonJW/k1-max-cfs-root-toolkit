@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "name": "relay-grip-v3",
+ "adr": "ADR-086",
+ "document": "docs/118-relais-tete-qui-n-accroche-pas.md",
+ "files": [
+  {
+   "name": "kctrl_start.py",
+   "before_sha256": "5b3128b8acbbef0981d3eb67096fb696b6bba9fb77b61618712ad3829687026d",
+   "sha256": "a006dca8b0fd2a4e63a9ba3e63a08befff618b31dbb204b2f90235da71a53ab6"
+  },
+  {
+   "name": "k1-control-owned-start-print-v2.cfg",
+   "before_sha256": "61bd5f6519a5387eb233a30de6ee9a84d86de7ea88593d5c9cc35b288215d6e9",
+   "sha256": "3781a8f543fcf487571a6e0497a10dc095ca2d57ecbd8bb1f5e2c10e8e39abd8"
+  }
+ ],
+ "protected": {
+  "/usr/share/klipper/klippy/extras/kctrl_start_context.py": "8b6896eb7bea4b4e157441539eb497ef18f4ea1ea640041e54e4d0581c05d273",
+  "/usr/share/klipper/klippy/extras/kctrl_start_policy.py": "24466995c22d4c7e255d202ab555b1922be00f5fc40e8cd303e32567cd62f9c0",
+  "/usr/share/klipper/klippy/extras/kctrl_purge_guard.py": "92aa2efca450221cf582b97eb78ba636e9906edf2c73e14980866d05bc5338ca",
+  "/usr/share/klipper/klippy/extras/kctrl_bin_motion.py": "2f388f0ffcfaf7be3b1bf3f49f3da5045a0dc4baedd4823e60aa26354e98a8a8",
+  "/usr/share/klipper/klippy/extras/kctrl_end.py": "06f1603c94114cdc52d65f2f9000a03af4fe2e576b0dc622bf71e30a78d5c48b"
+ },
+ "installer_sha256": "f6a2239f626daf0747c96fa4a1e8247f2e7273926404bdf2e78c8dc17b03cb7b"
+}

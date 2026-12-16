@@ -5,17 +5,17 @@
 Document 119, ADR-087. Point de reprise :
 1. relire le premier changement de couleur et la première reprise
    (`kctrl_purge_guard.denied`, `bin_front`, `bed_kept`) ;
-2. à corriger : `START_PRINT` ne remet pas les décalages X et Y à zéro. REMBOBINER,
-   soupçonné à tort, n'est pas à modifier (document 119) ;
-3. PR 129 (`relay-grip-v3`) en attente, à refaire sur cette version.
+2. poser `relay-grip-v3`, prêt (section suivante). REMBOBINER, soupçonné à tort,
+   n'est pas à modifier (document 119).
 Retour arrière, au repos : `deploy.py rollback` dans le dossier du paquet.
 
-## 16 décembre - relais vers C débloqué, relay-grip-v3 à refaire avant pose
+## 16 décembre, soir - `relay-grip-v3` prêt à poser, pas posé
 
-Document 118, ADR-086. Impression reprise à 01:42 sur C. **Ne pas poser tel quel** :
-`relay-grip-v3/kctrl_start.py` part de `resilience-v2` et effacerait la reprise
-protégée de `bin-front-guard-v1` (ADR-087). Point de reprise : reporter ses
-changements sur le `kctrl_start.py` en service, retester, puis poser au repos.
+Document 118, ADR-086. Refait sur le `kctrl_start.py` de `bin-front-guard-v1`, avec la
+remise à zéro X/Y de `START_PRINT`. Point de reprise : machine au repos et accord de
+Thomas, puis depuis `packages/k1-control-v1/relay-grip-v3` : `deploy.py check`,
+`install`, `validate`. Contrôle à blanc du soir : fichiers conformes, refus normal
+`job_busy` (impression en cours). Retour arrière : `deploy.py rollback`.
 
 ## 15 décembre, 03:37 - V9.4 et boutons posés, machine prête
 

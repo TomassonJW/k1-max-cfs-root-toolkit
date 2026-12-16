@@ -46,6 +46,14 @@ pause current put back, with one sentence. Anything this module cannot
 decide is left to the stock RESUME, untouched. Nothing here raises inside the
 reload envelope (ADR-072). `RESUME STOCK=1` is the console way round it.
 
+bin-front-guard-v1 (ADR-087, document 119): whoever asks for it, the screen's
+retry included, the stock RESUME starts from a safe ground. On 16 December
+2026 it raised the bed by the lift of an older pause, then went back to the
+stop point of the failed reload, Y291.5 in front of the bin, where the file
+drove the bed up into it. The head now leaves the bin and its front first, the
+lift never exceeds what this pause really lowered, and a stop point recorded
+at the stock bin park becomes Y273. `RESUME STOCK=1` gets it too.
+
 relay-grip-v3 (ADR-086, document 118), the relay of 16 December 2026: the tip
 reached the head sensor but not the extruder gears' grip, and the print came
 back 5 C under the file.
@@ -79,6 +87,12 @@ HEAD_SCHEMA = 1
 WATCH_FIRST, WATCH_PERIOD, EMPTY_READS = 10., 5., 2
 # Canonical bin clearance (ADR-071): never move in the bin above it.
 REST_MINIMUM_Z = 30.
+# Where stock stops the head in front of the bin (box.cfg safe_pos_y), and the
+# purge's own exit.
+BIN_PARK_Y, BIN_PARK_TOLERANCE, BIN_X, BIN_REAR_Y = 291.5, .5, (175., 220.), 300.
+BIN_EXIT_Y = 273.
+# The stock lift is compared with toolhead heights, mesh included.
+LIFT_TOLERANCE = 1.
 # The stock T of 12 November 2026 at 17:11:13 reported exactly this code with
 # [address, slot letter] before pausing (document 108).
 TOLERATED_CODES = ('key837',)
@@ -1586,6 +1600,9 @@ class KctrlStart:
 
     def _pass_resume(self, gcmd):
         # The stock RESUME, untouched; _flush leaves the bin after its flush.
+        # Never raises here: the stock relay may be the caller (ADR-072).
+        for step in (self._leave_latched, self._safe_return, self._safe_lift):
+            self._quiet(step)
         self.in_resume += 1
         try:
             return self.resume_hooks['RESUME'](gcmd)
@@ -1598,8 +1615,7 @@ class KctrlStart:
             return self._pass_resume(gcmd)
         if self.envelope or self.in_refill:
             # The stock relay calling RESUME inside its own flow: never raise
-            # here (ADR-072), only leave the bin before the bed comes up.
-            self._quiet(self._leave_latched)
+            # here (ADR-072), _pass_resume leaves the bin before the bed comes up.
             return self._pass_resume(gcmd)
         if self._quiet(self._running) is True:
             # The stock macro has no such guard and would raise the bed by
@@ -1637,7 +1653,7 @@ class KctrlStart:
             if self._status('pause_resume').get('is_paused') is not True:
                 return None
             self._enabled()
-            latched = self._status('kctrl_purge_guard').get('bin_latched') is True
+            latched = self._before_bin()
         except Exception:
             logging.exception('kctrl_start: resume left to the stock path')
             return None
@@ -1722,10 +1738,59 @@ class KctrlStart:
             raise StartRefused('bin_exit_not_confirmed')
         logging.info('kctrl_start: head left the bin before a resume, z=%.3f', z)
 
+    def _before_bin(self):
+        """Head inside the bin, or in front of it above a lowered bed."""
+        guard = self._status('kctrl_purge_guard')
+        if guard.get('bin_latched') is True:
+            return True
+        return (guard.get('bin_front') is True
+                and self.toolhead.get_position()[2] >= REST_MINIMUM_Z)
+
     def _leave_latched(self):
-        if self.down or self._status('kctrl_purge_guard').get('bin_latched') is not True:
+        if self.down or not self._before_bin():
             return
         self._leave_bin()
+
+    def _pause_position(self):
+        """The stop point RESUME_BASE goes back to, or None."""
+        if self.down or self._status('pause_resume').get('is_paused') is not True:
+            return None
+        states = getattr(self.printer.lookup_object('gcode_move'), 'saved_states', None) or {}
+        position = (states.get('PAUSE_STATE') or {}).get('last_position')
+        if (not isinstance(position, list) or len(position) < 3
+                or not all(finite(value) for value in position[:3])):
+            return None
+        return position
+
+    def _safe_return(self):
+        """A print stopped during a spool change never goes back to the bin.
+
+        The file places the head again after its change, which normally ends
+        at this same exit.
+        """
+        position = self._pause_position()
+        if position is None or not BIN_X[0] <= position[0] <= BIN_X[1]:
+            return
+        if (abs(position[1] - BIN_PARK_Y) > BIN_PARK_TOLERANCE
+                and position[1] < BIN_REAR_Y):
+            return
+        logging.info('kctrl_start: stop point Y%.3f at the bin, resumed from Y%.0f',
+                     position[1], BIN_EXIT_Y)
+        position[1] = BIN_EXIT_Y
+
+    def _safe_lift(self):
+        """The stock lift record, never above what this pause lowered."""
+        position = self._pause_position()
+        lift = self._status('gcode_macro PRINTER_PARAM').get('z_safe_pause')
+        if position is None or not finite(lift):
+            return
+        lowered = max(0., self.toolhead.get_position()[2] - position[2])
+        if lift <= lowered + LIFT_TOLERANCE:
+            return
+        logging.info('kctrl_start: stock lift %.3f left by another pause, %.3f here',
+                     lift, lowered)
+        self.gcode.run_script_from_command(
+            'SET_GCODE_VARIABLE MACRO=PRINTER_PARAM VARIABLE=z_safe_pause VALUE=%.3f' % lowered)
 
     def _resume_check(self, run):
         self._enabled()

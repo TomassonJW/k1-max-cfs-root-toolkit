@@ -1,6 +1,7 @@
 """relay-grip-v3 (ADR-086, document 118): the relay of 16 December 2026.
 
-Every relay and resume test of resilience-v2 is rerun on the new module, then
+Every test of bin-front-guard-v1, the accident in front of the bin and all the
+relays and resumes before it included, is rerun on the new module, then
 the three things that night showed: a tip the gears do not take, a print back
 5 C under its file, and a screen retry that loaded again from scratch.
 Software validation only, no printer transport.
@@ -15,24 +16,25 @@ from types import ModuleType
 import pytest
 
 import test_resilience_resume as prev
+import test_bin_front_guard_v1 as front
 from test_resilience_resume import (BY_PURGE, PARAM, PAUSED_CURRENT, PUSH, REFUSED,
                                     assert_kept_paused, assert_plain, assert_printing,
                                     printing, relay)
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'packages/k1-control-v1/relay-grip-v3'
+MACRO = 'k1-control-owned-start-print-v2.cfg'
 NAME = '_relay_grip'
 package = ModuleType(NAME)
-package.__path__ = [str(PACKAGE)] + prev.package.__path__[1:]
+package.__path__ = [str(PACKAGE)] + front.package.__path__
 sys.modules[NAME] = package
 module = importlib.import_module(NAME + '.kctrl_start')
 policy = importlib.import_module(NAME + '.kctrl_start_policy')
+guard = importlib.import_module(NAME + '.kctrl_purge_guard')
 
 ADAPTED = ('test_purge_that_proves_nothing_keeps_the_pause_until_resume_succeeds',
-           'test_every_earlier_start_test_is_rerun_on_this_module',
-           'test_status_exposes_revision_recovery_head_rest_and_relay',
-           'test_python38_grammar')
-RERUN = {name: value for name, value in vars(prev).items()
+           'test_rerun_revision_and_grammar')
+RERUN = {name: value for name, value in vars(front).items()
          if name.startswith('test_') and name not in ADAPTED}
 globals().update(RERUN)
 pytest_generate_tests = prev.pytest_generate_tests
@@ -43,12 +45,11 @@ RETRY = 'BOX_TNN_RETRY_PROCESS'
 
 @pytest.fixture(autouse=True)
 def new_module(monkeypatch, request):
-    monkeypatch.setattr(prev, 'module', module)
-    monkeypatch.setattr(prev, 'policy', policy)
-    monkeypatch.setattr(prev, 'PACKAGE', PACKAGE)
-    prev.adopt(monkeypatch)
-    if getattr(request, 'param', 'absent') == 'installed':
-        prev._install_everywhere(monkeypatch)
+    monkeypatch.setattr(front, 'module', module)
+    monkeypatch.setattr(front, 'policy', policy)
+    monkeypatch.setattr(front, 'PACKAGE', PACKAGE)
+    monkeypatch.setattr(front, 'Guard', guard.KctrlPurgeGuard)
+    front.adopt(monkeypatch, request)
 
 
 def full_until(m, back):
@@ -188,13 +189,61 @@ def test_screen_retry_is_left_alone_otherwise(tmp_path, monkeypatch):
     assert calls == ['stock'] * 2 and m.commands().count(PUSH) == 0
 
 
+def test_a_retry_at_the_bin_park_after_a_failed_relay_is_safe(tmp_path, monkeypatch):
+    """Both nights at once: the tip not taken, the head parked before the bin."""
+    m, calls = with_retry(tmp_path, monkeypatch)
+    m.buffer = 1
+    m.runout()
+    m.work()
+    assert m.paused() is True
+    front.accident(m)
+    m.buffer = 0
+    m.ready_gcode_handlers[RETRY](m.gcmd())
+    m.work()
+    assert calls == [] and m.paused() is False and m.refusals == 0
+    assert m.commands().count(PUSH) == 7
+    assert min(front.heights(m)) >= 30.
+    assert tuple(m.position[:3]) == (210., 273., 35.05)
+    m.stock_move(z=front.LAYER)                       # what the file does next
+    assert m.refusals == 0 and ('cool',) not in m.events
+
+
+def test_a_retry_that_needs_a_real_load_stays_stock_and_its_resume_safe(tmp_path, monkeypatch):
+    """16 December, 12:15: the stock loads again, then calls RESUME itself."""
+    m, calls = with_retry(tmp_path, monkeypatch)
+    front.accident(m)
+    m.owner.resume_hooks[RETRY] = lambda gcmd: (
+        calls.append('stock'), m.run_script_from_command('RESUME'))
+    m.ready_gcode_handlers[RETRY](m.gcmd())
+    m.work()
+    assert calls == ['stock'] and m.paused() is False and m.refusals == 0
+    assert min(front.heights(m)) >= 30.
+    assert tuple(m.position[:3]) == (210., 273., 35.05)
+
+
+def test_the_start_clears_a_forgotten_shift_before_any_homing():
+    installed = ROOT / 'packages/k1-control-v1/retained-start-v1' / MACRO
+    before, after = (path.read_text(encoding='utf-8').splitlines()
+                     for path in (installed, PACKAGE / MACRO))
+    removed = [line for line in before if line not in after]
+    added = [line for line in after if line not in before]
+    assert removed == ['  SET_GCODE_OFFSET_BASE Z=0.0 MOVE=0']
+    assert [line for line in added if not line.startswith('  # ')] == [
+        '  SET_GCODE_OFFSET_BASE X=0.0 Y=0.0 Z=0.0 MOVE=0']
+    reset = after.index('  SET_GCODE_OFFSET_BASE X=0.0 Y=0.0 Z=0.0 MOVE=0')
+    assert after.index('[gcode_macro START_PRINT]') < reset
+    assert reset < next(i for i, line in enumerate(after) if line.startswith('  CX_ROUGH_G28 '))
+    # Nothing between them can bring a shift back.
+    assert not [line for line in after[reset + 1:] if 'OFFSET_BASE X=' in line]
+
+
 def test_a_firmware_without_the_retry_still_installs(tmp_path):
     m = printing(tmp_path)
     assert RETRY not in m.ready_gcode_handlers and relay(m)['installed'] is True
 
 
 def test_rerun_revision_and_grammar(tmp_path):
-    assert len(RERUN) >= 110 and prev.module is module and prev.base.module is module
+    assert len(RERUN) >= 160 and prev.module is module and prev.base.module is module
     m = printing(tmp_path)
     assert m.owner.get_status()['revision'] == 'relay-grip-v3'
     assert_plain(list(module.RESUME_HINTS.values()))

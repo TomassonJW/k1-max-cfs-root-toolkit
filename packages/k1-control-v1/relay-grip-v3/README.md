@@ -1,17 +1,20 @@
-# Relais : la tête n'accroche pas le filament (relay-grip-v3)
+# relay-grip-v3
 
-Statut : **construit et testé hors imprimante, pas encore posé.** ADR-086, document 118.
+ADR-086, document 118. **Prêt, pas encore posé.** Se pose par-dessus `bin-front-guard-v1`.
 
-**Ne pas poser tel quel.** Depuis le 16 décembre, 17:14, le `kctrl_start.py` en
-service est celui de `bin-front-guard-v1` (ADR-087) : ce fichier-ci effacerait sa
-reprise protégée devant le bac. Reporter d'abord ses changements sur cette version.
+| Fichier | Remplace celui de | Change |
+| --- | --- | --- |
+| `kctrl_start.py` | `bin-front-guard-v1` | filament non accroché représenté, température du fichier, « Réessayer » |
+| `k1-control-owned-start-print-v2.cfg` | `retained-start-v1` | décalages X et Y remis à zéro au départ |
 
-Remplace seulement `/usr/share/klipper/klippy/extras/kctrl_start.py`.
+`deploy.py check`, `install`, `validate`, `rollback`. Après une modification :
+`deploy.py manifest`. Au repos seulement : l'installeur refuse une impression, une
+pause, une chauffe ou une tête dans le bac, et remet les anciens fichiers au moindre écart.
 
-- Avant (resilience-v2) : `92c3f0b078b010284517c4cc313fe9ed96fd45eb2b6a93c47ffb598edfec2736`
-- Après : `c4cc528bd2fd4caa49588cd492d56bcedf03e05dfe51f5ff37f940d9f5c504a0`
+Validation : `kctrl_start.revision` vaut `relay-grip-v3`,
+`kctrl_purge_guard.front_revision` reste `bin-front-guard-v1`.
+Sauvegarde : `/usr/data/k1-control-v1/backups/relay-grip-v3`.
 
-Pose : machine au repos seulement, revérifié juste avant l'arrêt de Klipper ;
-sauvegarde dans `/usr/data/k1-control-v1/backups/relay-grip-v3/`, remplacement,
-redémarrage, contrôle de `kctrl_start.revision` = `relay-grip-v3` et
-`relay.installed` = true. Retour arrière : remettre le fichier sauvegardé.
+Après cette pose, le `rollback` de `bin-front-guard-v1` refuse : faire d'abord celui-ci.
+
+Tests : `tests/test_relay_grip_v3.py`, `tests/test_relay_grip_install.py`.
