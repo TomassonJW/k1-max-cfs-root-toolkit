@@ -9,6 +9,7 @@ Software validation only, no printer transport.
 
 import ast
 import importlib
+import importlib.util
 from pathlib import Path
 import sys
 from types import ModuleType
@@ -222,9 +223,12 @@ def test_a_retry_that_needs_a_real_load_stays_stock_and_its_resume_safe(tmp_path
 
 
 def test_the_start_clears_a_forgotten_shift_before_any_homing():
+    spec = importlib.util.spec_from_file_location('relay_grip_deploy_v3', PACKAGE / 'deploy.py')
+    deploy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(deploy)
     installed = ROOT / 'packages/k1-control-v1/retained-start-v1' / MACRO
-    before, after = (path.read_text(encoding='utf-8').splitlines()
-                     for path in (installed, PACKAGE / MACRO))
+    before, after = (data.decode().splitlines()
+                     for data in (installed.read_bytes(), deploy.new_bytes(MACRO)))
     removed = [line for line in before if line not in after]
     added = [line for line in after if line not in before]
     assert removed == ['  SET_GCODE_OFFSET_BASE Z=0.0 MOVE=0']

@@ -222,14 +222,21 @@ def run(request):
         BACKUP.rename('%s.rolled-back-%d' % (BACKUP, int(time.time())))
         return {'status': 'ROLLED_BACK', 'machine': summary(current)}
     require(mode in ('check', 'install'), 'unknown_mode')
+    require(before, 'target_drift: ' + json.dumps(found))
     payloads = {}
     for entry in files:
-        data = base64.b64decode(request['payloads'][entry['name']])
+        if 'edit' in entry:
+            # One passage of the installed file, proven by the hash of the result.
+            old, new = (text.encode() for text in entry['edit'])
+            data = target(entry['name']).read_bytes()
+            require(data.count(old) == 1, 'edit_not_unique')
+            data = data.replace(old, new)
+        else:
+            data = base64.b64decode(request['payloads'][entry['name']])
         require(hashlib.sha256(data).hexdigest() == entry['sha256'], 'payload_hash')
         if entry['name'].endswith('.py'):
             compiles(entry['name'], data)
         payloads[entry['name']] = data
-    require(before, 'target_drift: ' + json.dumps(found))
     if mode == 'check':
         try:
             current = state()

@@ -12,7 +12,11 @@
   {
    "name": "k1-control-owned-start-print-v2.cfg",
    "before_sha256": "61bd5f6519a5387eb233a30de6ee9a84d86de7ea88593d5c9cc35b288215d6e9",
-   "sha256": "3781a8f543fcf487571a6e0497a10dc095ca2d57ecbd8bb1f5e2c10e8e39abd8"
+   "sha256": "3781a8f543fcf487571a6e0497a10dc095ca2d57ecbd8bb1f5e2c10e8e39abd8",
+   "edit": [
+    "  SET_GCODE_OFFSET_BASE Z=0.0 MOVE=0\n",
+    "  # X and Y too: an offset left by an earlier job shifts the part and makes its\n  # end miss the cutter (16 December 2026, document 119).\n  SET_GCODE_OFFSET_BASE X=0.0 Y=0.0 Z=0.0 MOVE=0\n"
+   ]
   }
  ],
  "protected": {
@@ -22,5 +26,5 @@
   "/usr/share/klipper/klippy/extras/kctrl_bin_motion.py": "2f388f0ffcfaf7be3b1bf3f49f3da5045a0dc4baedd4823e60aa26354e98a8a8",
   "/usr/share/klipper/klippy/extras/kctrl_end.py": "06f1603c94114cdc52d65f2f9000a03af4fe2e576b0dc622bf71e30a78d5c48b"
  },
- "installer_sha256": "f6a2239f626daf0747c96fa4a1e8247f2e7273926404bdf2e78c8dc17b03cb7b"
+ "installer_sha256": "9586b4fb0d51a033e02a07fea937e51b5efaf63d9ec2bc7461ed24c83415fe4f"
 }

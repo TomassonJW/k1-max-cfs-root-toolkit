@@ -79,7 +79,7 @@ class Machine:
     def run(self, mode):
         body = json.loads(json.dumps({'mode': mode, 'manifest': self.manifest, 'payloads': {
             name: deploy.base64.b64encode((PACKAGE / name).read_bytes()).decode()
-            for name in deploy.BEFORE}}))
+            for name in deploy.BEFORE if name not in deploy.EDITS}}))
         return self.m.run(body)
 
 
@@ -94,6 +94,7 @@ def test_install_validate_and_rollback(machine):
     assert answer['status'] == 'INSTALLED' and machine.installed()
     assert (answer['machine']['start'], answer['machine']['guard']) == ('relay-grip-v3', GUARD)
     assert sorted(path.name for path in machine.config.iterdir()) == [MACRO]
+    assert machine.path(MACRO).read_bytes() == deploy.new_bytes(MACRO)
     assert machine.services == ['stop', 'start']
     assert list((machine.extras / '__pycache__').iterdir()) == []
     assert machine.run('validate')['status'] == 'VALIDATED'
