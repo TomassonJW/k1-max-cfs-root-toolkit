@@ -1,5 +1,15 @@
 # HANDOFF — index de reprise
 
+## 16 décembre, 17:14 - `bin-front-guard-v1` posé, machine prête
+
+Document 119, ADR-087. Point de reprise :
+1. relire le premier changement de couleur et la première reprise
+   (`kctrl_purge_guard.denied`, `bin_front`, `bed_kept`) ;
+2. à corriger : REMBOBINER ignore la garde de fin. Dans les 15 min après une
+   impression, il risque un arrêt d'urgence (document 119) ;
+3. PR 129 (`relay-grip-v3`) en attente, à refaire sur cette version.
+Retour arrière, au repos : `deploy.py rollback` dans le dossier du paquet.
+
 ## 15 décembre, 03:37 - V9.4 et boutons posés, machine prête
 
 Retour arrière des deux fichiers : `/usr/data/k1-control-v1/backups/cfs-v9-4-et-boutons`.

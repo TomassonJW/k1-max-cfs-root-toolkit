@@ -1,0 +1,263 @@
+"""Put bin-front-guard-v1 on the printer: three modules together, idle only.
+
+Run on the printer by `python3 -`; deploy.py puts REQUEST_B64 in front of this
+source. Modes: `check` reads and compiles, nothing written; `install` backs
+the three files up, writes them, restarts Klipper and proves both revisions,
+or puts the three back; `validate` reads; `rollback` puts the three back.
+
+No heating, no motion, no filament command. Klipper is read through its own
+socket. Once it is stopped it is started again whatever happens.
+"""
+
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import stat
+import subprocess
+import time
+
+NAME = 'bin-front-guard-v1'
+EXTRAS = Path('/usr/share/klipper/klippy/extras')
+BACKUP = Path('/usr/data/k1-control-v1/backups/' + NAME)
+SERVICE = '/etc/init.d/S55klipper_service'
+PIDFILE = Path('/var/run/klippy.pid')
+KLIPPY_PYTHON = '/usr/share/klippy-env/bin/python'
+SOCKET = '/tmp/klippy_uds'
+READY_SECONDS = 120
+STAGE = '.kctrl-bin-front-next'
+QUERY = {'webhooks': ['state'], 'print_stats': ['state'], 'virtual_sdcard': ['is_active'],
+         'pause_resume': ['is_paused'], 'extruder': ['target'], 'heater_bed': ['target'],
+         'toolhead': ['print_time', 'estimated_print_time'], 'kctrl_end': None,
+         'kctrl_start': None, 'kctrl_purge_guard': None}
+IDLE_PRINT = ('standby', 'cancelled', 'complete', 'error')
+START_ACTIVE = ('planned', 'referenced', 'material')
+
+
+def digest(path):
+    path = Path(path)
+    if path.is_symlink():
+        raise RuntimeError('unexpected_symlink_' + path.name)
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+def state():
+    conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    conn.settimeout(5)
+    try:
+        conn.connect(SOCKET)
+        conn.sendall((json.dumps({'id': 1, 'method': 'objects/query',
+                                  'params': {'objects': QUERY}}) + '\x03').encode())
+        data = b''
+        while not data.endswith(b'\x03'):
+            chunk = conn.recv(65536)
+            if not chunk:
+                raise RuntimeError('klippy_socket_closed')
+            data += chunk
+    finally:
+        conn.close()
+    reply = json.loads(data[:-1].decode())
+    if 'error' in reply:
+        raise RuntimeError('klippy_error: ' + str(reply['error'])[:200])
+    return reply['result']['status']
+
+
+def require(condition, reason):
+    if not condition:
+        raise RuntimeError(reason)
+
+
+def idle(s):
+    """Nothing prints, pauses, heats or moves; every owner is at rest."""
+    require(s['webhooks']['state'] == 'ready', 'klipper_not_ready')
+    require(s['print_stats']['state'] in IDLE_PRINT, 'job_busy')
+    require(s['virtual_sdcard']['is_active'] is False, 'sd_active')
+    require(s['pause_resume']['is_paused'] is False, 'paused')
+    for heater in ('extruder', 'heater_bed'):
+        require(s[heater]['target'] == 0, 'heater_target_set')
+    head = s['toolhead']
+    require(head['print_time'] <= head['estimated_print_time'] + .05, 'motion_queued')
+    require(s['kctrl_end'].get('pending') is False, 'end_busy')
+    start = s['kctrl_start']
+    require(start.get('installed') is True and start.get('phase') not in START_ACTIVE,
+            'start_busy')
+    guard = s['kctrl_purge_guard']
+    require(guard.get('installed') is True and guard.get('cold_installed') is True,
+            'guard_not_installed')
+    require(guard.get('bin_latched') is False, 'head_in_the_bin')
+
+
+def running_new(s):
+    """Both modules run the new code, with the relay part in place."""
+    start, guard = s['kctrl_start'], s['kctrl_purge_guard']
+    require(start.get('revision') == NAME, 'start_revision')
+    require((start.get('relay') or {}).get('installed') is True, 'start_relay_not_installed')
+    require(guard.get('front_revision') == NAME, 'guard_revision')
+
+
+def summary(s):
+    return {'print': s['print_stats']['state'], 'start': s['kctrl_start'].get('revision'),
+            'guard': s['kctrl_purge_guard'].get('front_revision'),
+            'head': s['kctrl_start'].get('head')}
+
+
+def compiles(name, data):
+    """With Klipper's own interpreter, from stdin: no file written."""
+    result = subprocess.run(
+        [KLIPPY_PYTHON, '-c',
+         'import sys; compile(sys.stdin.buffer.read(), sys.argv[1], "exec")', name],
+        input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    require(result.returncode == 0, 'does_not_compile_' + name)
+
+
+def replace(path, data, mode):
+    staged = Path(str(path) + STAGE)
+    try:
+        with staged.open('wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(str(staged), mode)
+        os.replace(str(staged), str(path))
+    finally:
+        if staged.exists():
+            staged.unlink()
+
+
+def clear_bytecode(names):
+    for name in names:
+        for entry in (EXTRAS / '__pycache__').glob(Path(name).stem + '.*.pyc'):
+            entry.unlink()
+
+
+def service(action):
+    result = subprocess.run([SERVICE, action], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, timeout=30)
+    require(result.returncode == 0, 'service_' + action + '_failed')
+
+
+def stop():
+    pid = PIDFILE.read_text().strip()
+    require(pid.isdigit(), 'invalid_pid')
+    service('stop')
+    deadline = time.monotonic() + 15
+    while Path('/proc/' + pid).exists():
+        require(time.monotonic() < deadline, 'old_process_remains')
+        time.sleep(.2)
+
+
+def wait(check):
+    deadline, last = time.monotonic() + READY_SECONDS, ''
+    while time.monotonic() < deadline:
+        try:
+            current = state()
+            idle(current)
+            check(current)
+            return current
+        except Exception as error:
+            last = str(error)
+            time.sleep(1)
+    raise RuntimeError('ready_not_confirmed: ' + last)
+
+
+def restore(files):
+    """Put the saved files back, each proven before it is written."""
+    modes = json.loads((BACKUP / 'modes.json').read_text())
+    for entry in files:
+        require(digest(BACKUP / entry['name']) == entry['before_sha256'], 'backup_corrupt')
+    for entry in files:
+        replace(EXTRAS / entry['name'], (BACKUP / entry['name']).read_bytes(),
+                modes[entry['name']])
+    clear_bytecode(modes)
+
+
+def swap(files, write, check):
+    """Stop, write, start, prove. A failure puts the saved files back."""
+    try:
+        stop()
+        write()
+        service('start')
+        return wait(check)
+    except Exception as error:
+        try:
+            service('stop')
+        except Exception:
+            pass
+        try:
+            restore(files)
+        finally:
+            service('start')
+        wait(lambda s: None)
+        raise RuntimeError('put_back: ' + str(error))
+
+
+def run(request):
+    manifest, mode = request['manifest'], request['mode']
+    files = manifest['files']
+    names = [entry['name'] for entry in files]
+    found = {entry['name']: digest(EXTRAS / entry['name']) for entry in files}
+    before = all(found[entry['name']] == entry['before_sha256'] for entry in files)
+    after = all(found[entry['name']] == entry['sha256'] for entry in files)
+    if mode == 'validate':
+        require(after, 'files_not_installed')
+        current = state()
+        running_new(current)
+        return {'status': 'VALIDATED', 'machine': summary(current)}
+    for path, value in sorted(manifest['protected'].items()):
+        require(digest(path) == value, 'protected_file_drift: ' + path)
+    if mode == 'rollback':
+        require(after, 'rollback_foreign_file')
+        for entry in files:
+            require(digest(BACKUP / entry['name']) == entry['before_sha256'], 'backup_corrupt')
+        idle(state())
+        current = swap(files, lambda: restore(files), lambda s: None)
+        BACKUP.rename('%s.rolled-back-%d' % (BACKUP, int(time.time())))
+        return {'status': 'ROLLED_BACK', 'machine': summary(current)}
+    require(mode in ('check', 'install'), 'unknown_mode')
+    payloads = {}
+    for entry in files:
+        data = base64.b64decode(request['payloads'][entry['name']])
+        require(hashlib.sha256(data).hexdigest() == entry['sha256'], 'payload_hash')
+        compiles(entry['name'], data)
+        payloads[entry['name']] = data
+    require(before, 'target_drift: ' + json.dumps(found))
+    if mode == 'check':
+        try:
+            current = state()
+            idle(current)
+            rest = 'idle'
+        except Exception as error:
+            rest = str(error)
+        return {'status': 'CHECKED', 'ready_to_install': rest == 'idle', 'machine': rest}
+    idle(state())
+    require(not BACKUP.exists(), 'backup_exists')
+    BACKUP.mkdir(parents=True)
+    modes = {}
+    for name in names:
+        (BACKUP / name).write_bytes((EXTRAS / name).read_bytes())
+        modes[name] = stat.S_IMODE(os.stat(str(EXTRAS / name)).st_mode)
+    (BACKUP / 'modes.json').write_text(json.dumps(modes))
+
+    def write():
+        for name in names:
+            replace(EXTRAS / name, payloads[name], modes[name])
+        clear_bytecode(names)
+        for entry in files:
+            require(digest(EXTRAS / entry['name']) == entry['sha256'], 'written_hash')
+    try:
+        idle(state())                    # again, right before the stop
+        current = swap(files, write, running_new)
+    except Exception:
+        BACKUP.rename('%s.failed-%d' % (BACKUP, int(time.time())))
+        raise
+    return {'status': 'INSTALLED', 'machine': summary(current)}
+
+
+if __name__ == '__main__':
+    try:
+        answer = run(json.loads(base64.b64decode(REQUEST_B64)))  # noqa: F821
+    except Exception as failure:
+        answer = {'status': 'REFUSED', 'reason': str(failure)}
+    print(json.dumps(answer, indent=1))

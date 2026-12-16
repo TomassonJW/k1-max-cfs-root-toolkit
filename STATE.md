@@ -1,5 +1,14 @@
 # STATE
 
+## 16 décembre, 17:14 - `bin-front-guard-v1` posé, machine prête
+
+Plateau remonté dans le bac à 12:20, impression sauvée sans redémarrage et finie à
+17:07. Fin incomplète : le décalage X 0,27 du sauvetage dépassait la tolérance du
+cutter (0,25 mm). T1C rembobiné à 17:13 par REMBOBINER, décalage remis à zéro, puis
+correctif posé au repos et vérifié : Klipper prêt, aucun refus, tête et tubes vides.
+Pas encore vu : une vraie reprise et un changement de couleur avec ce paquet.
+ADR-087, document 119.
+
 ## 15 décembre, 03:37 - V9.4 et boutons posés, T1B rembobiné
 
 Fin de Cardholder x3 vers 03:30 sous V9.3 : case B aveugle, T1B gardé en tête.
