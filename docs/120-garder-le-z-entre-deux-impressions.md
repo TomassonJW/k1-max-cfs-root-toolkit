@@ -1,7 +1,7 @@
 # 120 - Garder le Z entre deux impressions
 
 Paquet : `packages/k1-control-v1/garder-le-z-v1`. Décision : ADR-088.
-État : construit et testé hors imprimante le 17 décembre ; pose au repos.
+État : posé le 17 décembre à 19:00, au repos après Taluva1. Premier enchaînement pas encore vu.
 
 ## Ce que voit Thomas
 
@@ -42,10 +42,13 @@ console `KCTRL_Z_KEEP`.
 - Suite complète du dépôt : 7179 tests verts.
 - `deploy.py check` sur la machine : fichiers en service identiques à `relay-grip-v3`,
   retouches uniques, modules compilés par le Python de Klipper.
+- Pose : `INSTALLED`, puis `VALIDATED` à part : `kctrl_start` et `kctrl_z_keep` en
+  `garder-le-z-v1`, garde du bac inchangée, objet `output_pin garder_le_z` publié,
+  mode `off`, chauffes à zéro, deux CFS connectés.
 
 ## Pas encore vu sur la machine
 
-- Le rendu de l'interrupteur dans Mainsail.
+- Le rendu de l'interrupteur dans Mainsail (navigateur non approuvé au moment de la pose).
 - Une fin qui garde le Z, puis un départ sans palpage, puis sa première couche.
 - Si l'écran Creality envoie un `M84` après une fin : le mode se couperait alors
   à chaque fin, avec la raison « moteurs coupés ».

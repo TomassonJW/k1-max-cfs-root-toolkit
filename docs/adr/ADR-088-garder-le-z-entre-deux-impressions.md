@@ -1,6 +1,6 @@
 # ADR-088 - Garder le Z entre deux impressions
 
-Date : 17 décembre 2026. Statut : construit et testé hors imprimante ; pose au repos.
+Date : 17 décembre 2026. Statut : posé le 17 décembre à 19:00 ; premier enchaînement pas encore vu.
 Complète ADR-045 (buse nettoyée à la main avant tout palpage).
 
 ## Contexte

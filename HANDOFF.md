@@ -1,5 +1,17 @@
 # HANDOFF — index de reprise
 
+## 17 décembre, 19:00 - `garder-le-z-v1` posé, machine prête
+
+Document 120, ADR-088. Point de reprise :
+1. premier enchaînement : relire `kctrl_z_keep` (`state`, `note`, `kept`) après la fin,
+   puis le départ sans palpage et sa première couche ; si la note dit « moteurs
+   coupés » juste après une fin, l'écran envoie son propre `M84` ;
+2. second paquet demandé par Thomas : interrupteur « Garder le filament en tête »
+   (fin sans coupe ni rembobinage, départ par purge du filament gardé) et chauffe du
+   plateau pendant le chargement, au moins 25 s à température avant les pièces.
+Retour arrière, au repos : `deploy.py rollback` dans `packages/k1-control-v1/garder-le-z-v1`,
+avant celui de `relay-grip-v3`.
+
 ## 17 décembre, 00:58 - `relay-grip-v3` posé, machine prête
 
 Document 118, ADR-086. Point de reprise :

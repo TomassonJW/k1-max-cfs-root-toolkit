@@ -1,6 +1,6 @@
 # garder-le-z-v1
 
-ADR-088, document 120. Se pose par-dessus `relay-grip-v3`.
+ADR-088, document 120. **Posé le 17 décembre 2026 à 19:00.** Se pose par-dessus `relay-grip-v3`.
 
 | Fichier | Remplace celui de | Change |
 | --- | --- | --- |
