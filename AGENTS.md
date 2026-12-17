@@ -32,6 +32,9 @@ Devant le bac (X175-220, Y au-delà de 280), un plateau baissé ne remonte jamai
 sous 30 mm ; toute reprise part de Y273 (ADR-087, document 119, posé le 16 décembre 2026).
 Un filament que la tête n'accroche pas est représenté deux fois à chaud, et X/Y
 reviennent à zéro à chaque départ (ADR-086, document 118, posé le 17 décembre 2026).
+Interrupteur « Garder Le Z » : allumé, une fin normale garde le Z moteurs sous
+tension et le départ suivant ne palpe pas ; tout doute l'éteint, éteint = buse à
+nettoyer (ADR-088, document 120, posé le 17 décembre 2026).
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 

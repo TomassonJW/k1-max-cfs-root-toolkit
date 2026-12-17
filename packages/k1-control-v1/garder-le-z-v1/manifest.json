@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "name": "garder-le-z-v1",
+ "adr": "ADR-088",
+ "document": "docs/120-garder-le-z-entre-deux-impressions.md",
+ "files": [
+  {
+   "name": "kctrl_start.py",
+   "before_sha256": "a006dca8b0fd2a4e63a9ba3e63a08befff618b31dbb204b2f90235da71a53ab6",
+   "sha256": "4af29999f82332b33fb219eb3dcd24be3985357e9645e085d2953fffd42b3c70"
+  },
+  {
+   "name": "kctrl_z_keep.py",
+   "before_sha256": null,
+   "sha256": "612500c0c64ff7e482e23498ccc898ce8f66b0d20bff5ce268e5c33f10b162d0"
+  },
+  {
+   "name": "k1-control-owned-start-print-v2.cfg",
+   "before_sha256": "3781a8f543fcf487571a6e0497a10dc095ca2d57ecbd8bb1f5e2c10e8e39abd8",
+   "sha256": "dedd9341a0c636715a9a2beae4f41adbbc2f1c4b4def06201e865f6813999354",
+   "edits": [
+    [
+     "  {% set saved_z = printer.save_variables.variables.get(\"z_\" ~ profile) %}\n",
+     "  {% set saved_z = printer.save_variables.variables.get(\"z_\" ~ profile) %}\n  # Garder le Z (ADR-088, document 120): when the previous job ended normally\n  # with the Mainsail switch on, its Z reference is still held by the powered\n  # motors. This start then homes X and Y only and keeps that Z, the Z offset\n  # it ended with included when it is the same profile. Read at render time;\n  # KCTRL_Z_KEEP_BEGIN and KCTRL_Z_KEEP_USE prove it again before use.\n  {% set keep = printer[\"kctrl_z_keep\"]|default({}) %}\n  {% set kept = keep.state|default(\"off\")|string == \"armed\" %}\n  {% set kept_z = keep.kept or {} %}\n  {% if kept and kept_z.get(\"profile\", \"\")|string == profile %}\n    {% set saved_z = kept_z.get(\"z\")|float %}\n  {% endif %}\n"
+    ],
+    [
+     "  KCTRL_START_PLAN SLOT={tool} INDEX={position - 1} TEMP={nozzle}\n",
+     "  KCTRL_START_PLAN SLOT={tool} INDEX={position - 1} TEMP={nozzle}\n  # Before anything heats: a kept Z that is no longer sure stops here.\n  KCTRL_Z_KEEP_BEGIN PATH={\"kept\" if kept else \"probe\"}\n"
+    ],
+    [
+     "  _KCTRL_PROBE_GUARD_ON CEILING={probe_ceiling}\n  CX_ROUGH_G28 EXTRUDER_TEMP={probe_temp} BED_TEMP={bed}\n  ACCURATE_G28\n  _KCTRL_PROBE_GUARD_OFF\n",
+     "  {% if kept %}\n  # Z kept from the previous job: X and Y are homed again and the plate is\n  # not touched, so the nozzle needs no cleaning (kctrl_z_keep).\n  KCTRL_Z_KEEP_USE\n  {% else %}\n  _KCTRL_PROBE_GUARD_ON CEILING={probe_ceiling}\n  CX_ROUGH_G28 EXTRUDER_TEMP={probe_temp} BED_TEMP={bed}\n  ACCURATE_G28\n  _KCTRL_PROBE_GUARD_OFF\n  {% endif %}\n"
+    ],
+    [
+     "\n[kctrl_start]\nenabled: True\n",
+     "\n# Garder le Z (ADR-088, document 120): the \"Garder le Z\" switch of the\n# Mainsail Miscellaneous panel. Off at every Klipper start. See kctrl_z_keep.py.\n[kctrl_z_keep]\n\n[kctrl_start]\nenabled: True\n"
+    ]
+   ]
+  }
+ ],
+ "protected": {
+  "/usr/share/klipper/klippy/extras/kctrl_start_context.py": "8b6896eb7bea4b4e157441539eb497ef18f4ea1ea640041e54e4d0581c05d273",
+  "/usr/share/klipper/klippy/extras/kctrl_start_policy.py": "24466995c22d4c7e255d202ab555b1922be00f5fc40e8cd303e32567cd62f9c0",
+  "/usr/share/klipper/klippy/extras/kctrl_purge_guard.py": "92aa2efca450221cf582b97eb78ba636e9906edf2c73e14980866d05bc5338ca",
+  "/usr/share/klipper/klippy/extras/kctrl_bin_motion.py": "2f388f0ffcfaf7be3b1bf3f49f3da5045a0dc4baedd4823e60aa26354e98a8a8",
+  "/usr/share/klipper/klippy/extras/kctrl_end.py": "06f1603c94114cdc52d65f2f9000a03af4fe2e576b0dc622bf71e30a78d5c48b",
+  "/usr/share/klipper/klippy/extras/kctrl_buttons.py": "1893369d48bf33513ee1fc060852018e6982102d37364566fa644b337c360249"
+ },
+ "installer_sha256": "9790f16fdefecbeae50b3365036db830b8c113e0dcc8e81d0275ce920bddb7c7"
+}

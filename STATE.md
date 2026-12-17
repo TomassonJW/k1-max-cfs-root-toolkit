@@ -1,5 +1,15 @@
 # STATE
 
+## 17 décembre, 19:00 - `garder-le-z-v1` posé, machine prête
+
+Interrupteur « Garder Le Z » (panneau Divers de Mainsail) : une fin normale garde la
+référence Z, moteurs sous tension, et le départ suivant ne palpe pas. Posé au repos
+après Taluva1, `INSTALLED` puis `VALIDATED` : mode coupé, chauffes à zéro, deux CFS
+connectés. Pas encore vu : le rendu Mainsail, une fin gardée, un départ sans palpage.
+Demandé ensuite par Thomas, non construit : « Garder le filament en tête » et chauffe
+du plateau en parallèle du chargement (second paquet, après un premier enchaînement).
+ADR-088, document 120.
+
 ## 17 décembre, 00:58 - `relay-grip-v3` posé, machine prête
 
 Posé au repos après `_cob_goods_PLA_4h0m`, avec l'accord de Thomas. Un redémarrage de
