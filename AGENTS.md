@@ -30,6 +30,8 @@ le filament ; une fin sur case lue vide garde le filament en tête. La V8
 en impression ; au repos, la V9.1 rembobine un filament resté dans le tube.
 Devant le bac (X175-220, Y au-delà de 280), un plateau baissé ne remonte jamais
 sous 30 mm ; toute reprise part de Y273 (ADR-087, document 119, posé le 16 décembre 2026).
+Un filament que la tête n'accroche pas est représenté deux fois à chaud, et X/Y
+reviennent à zéro à chaque départ (ADR-086, document 118, posé le 17 décembre 2026).
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 

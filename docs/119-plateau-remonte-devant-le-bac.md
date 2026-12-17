@@ -66,8 +66,8 @@ ouverte à 03:27:47, REMBOBINER à 03:34:38, T1B rembobiné à 03:36:17 sans arr
 bouton : la coupe recule de 8 mm, elle ne pousse pas. Le bouton n'est pas modifié et
 il n'y a pas à attendre. Inconnue : une coupe ratée que le module d'usine recommence.
 
-Reste à corriger : `START_PRINT` remet le décalage Z mais ni X ni Y. Un décalage X/Y
-oublié survit donc jusqu'à la fin de l'impression suivante. `kctrl_end.tube` à
+`START_PRINT` en service remet le décalage Z mais ni X ni Y : un décalage X/Y oublié
+survit jusqu'à la fin de l'impression suivante. Corrigé dans `relay-grip-v3`, posé le 17 décembre. `kctrl_end.tube` à
 `error: cfs_not_ready` après un redémarrage est une lecture faite avant la réponse du
 CFS, conservée à l'affichage ; les lectures suivantes ont lieu normalement.
 
@@ -82,5 +82,4 @@ impression, une pause, une chauffe ou une tête dans le bac. Il sauvegarde, red�
 Klipper, vérifie les deux révisions et remet les anciens fichiers au moindre écart.
 Retour arrière : `deploy.py rollback`.
 
-`relay-grip-v3` (PR 129, non fusionnée) part aussi de `kctrl_start.py` de
-`resilience-v2` : elle devra être refaite sur cette version avant toute pose.
+`relay-grip-v3` (document 118) a été refait sur cette version et l'a remplacée le 17 décembre à 00:58.

@@ -1,5 +1,13 @@
 # STATE
 
+## 17 décembre, 00:58 - `relay-grip-v3` posé, machine prête
+
+Posé au repos après `_cob_goods_PLA_4h0m`, avec l'accord de Thomas. Un redémarrage de
+Klipper, installation vérifiée : `kctrl_start` en `relay-grip-v3`, garde du bac
+`bin-front-guard-v1` conservée, X et Y remis à zéro dans `START_PRINT`, chauffes à
+zéro, deux CFS connectés. Pas encore vu : un vrai filament non accroché, le recul à
+chaud, un départ avec cette version. ADR-086, document 118.
+
 ## 16 décembre, 17:14 - `bin-front-guard-v1` posé, machine prête
 
 Plateau remonté dans le bac à 12:20, impression sauvée sans redémarrage et finie à
@@ -8,6 +16,13 @@ cutter (0,25 mm). T1C rembobiné à 17:13 par REMBOBINER, décalage remis à zé
 correctif posé au repos et vérifié : Klipper prêt, aucun refus, tête et tubes vides.
 Pas encore vu : une vraie reprise et un changement de couleur avec ce paquet.
 ADR-087, document 119.
+
+## 16 décembre, 01:42 - relais vers C raté, impression reprise
+
+B vide, relais vers C bloqué : biseau qui butait à l'entrée de la buse, recoupé
+par Thomas. Un « Reprendre » a purgé et relancé ; température remise de 195 à
+200 °C à la main. Correctif `relay-grip-v3` (ADR-086, document 118) refait le soir
+sur `bin-front-guard-v1`, avec la remise à zéro X/Y au départ, posé le 17 décembre.
 
 ## 15 décembre, 03:37 - V9.4 et boutons posés, T1B rembobiné
 
