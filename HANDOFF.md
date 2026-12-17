@@ -6,9 +6,12 @@ Document 120, ADR-088. Point de reprise :
 1. premier enchaînement : relire `kctrl_z_keep` (`state`, `note`, `kept`) après la fin,
    puis le départ sans palpage et sa première couche ; si la note dit « moteurs
    coupés » juste après une fin, l'écran envoie son propre `M84` ;
-2. second paquet demandé par Thomas : interrupteur « Garder le filament en tête »
-   (fin sans coupe ni rembobinage, départ par purge du filament gardé) et chauffe du
-   plateau pendant le chargement, au moins 25 s à température avant les pièces.
+2. second paquet `garder-le-filament-v1` (ADR-089, document 121) : **construit,
+   testé, vérifié en lecture seule sur la machine, pas posé**. Interrupteur
+   « Garder Le Filament » (fin normale sans coupe ni rembobinage) et, sur Z gardé,
+   plateau qui chauffe pendant le chargement puis tient 25 s avant le trait
+   d'amorce. Pose (`deploy.py install` puis `validate`) après le premier
+   enchaînement réussi du point 1, au repos et sans Z gardé (l'installeur refuse).
 Retour arrière, au repos : `deploy.py rollback` dans `packages/k1-control-v1/garder-le-z-v1`,
 avant celui de `relay-grip-v3`.
 

@@ -6,8 +6,9 @@ Interrupteur « Garder Le Z » (panneau Divers de Mainsail) : une fin normale ga
 référence Z, moteurs sous tension, et le départ suivant ne palpe pas. Posé au repos
 après Taluva1, `INSTALLED` puis `VALIDATED` : mode coupé, chauffes à zéro, deux CFS
 connectés. Pas encore vu : le rendu Mainsail, une fin gardée, un départ sans palpage.
-Demandé ensuite par Thomas, non construit : « Garder le filament en tête » et chauffe
-du plateau en parallèle du chargement (second paquet, après un premier enchaînement).
+Second paquet `garder-le-filament-v1` (ADR-089, document 121) prêt, pas posé :
+interrupteur « Garder Le Filament » et plateau chauffé pendant le chargement, 25 s
+tenues avant le trait d'amorce. Pose après un premier enchaînement réussi.
 ADR-088, document 120.
 
 ## 17 décembre, 00:58 - `relay-grip-v3` posé, machine prête
