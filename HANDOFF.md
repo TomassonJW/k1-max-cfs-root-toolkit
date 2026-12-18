@@ -1,5 +1,12 @@
 # HANDOFF — index de reprise
 
+## 18 décembre, 13:55 - premier enchaînement réussi avec les deux interrupteurs
+
+Les points 1 à 3 de l'entrée de 09:01 et le point 1 du 17 décembre sont vus sur la
+machine. Point de reprise : au départ suivant, vérifier que `kctrl_z_keep.kept.z`
+vaut 0,035 (Z réglé en direct par Thomas, profil à 55 °C) et que la première couche
+est bonne.
+
 ## 18 décembre, 09:01 - `garder-le-filament-v1` posé, machine prête
 
 Document 121, ADR-089. Les deux interrupteurs sont posés et coupés. Point de reprise :
