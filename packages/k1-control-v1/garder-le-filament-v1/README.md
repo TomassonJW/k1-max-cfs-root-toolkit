@@ -1,6 +1,6 @@
 # garder-le-filament-v1
 
-ADR-089, document 121. **Pas posé.** Se pose par-dessus `garder-le-z-v1`.
+ADR-089, document 121. **Posé le 18 décembre 2026 à 09:01.** Se pose par-dessus `garder-le-z-v1`.
 
 | Fichier | Remplace celui de | Change |
 | --- | --- | --- |

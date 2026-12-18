@@ -1,7 +1,7 @@
 # ADR-089 - Garder le filament en tête, chauffer le plateau pendant le chargement
 
-Date : 17 décembre 2026. Statut : construit et testé hors imprimante ; pose après
-un premier enchaînement réussi avec « Garder le Z » (ADR-088).
+Date : 17 décembre 2026. Statut : posé le 18 décembre 2026 à 09:01, avant le
+premier enchaînement avec « Garder le Z » (ADR-088), à la demande de Thomas.
 Complète ADR-074 (l'annulation garde le filament) et ADR-088.
 
 ## Contexte

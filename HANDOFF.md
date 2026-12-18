@@ -1,17 +1,24 @@
 # HANDOFF — index de reprise
 
+## 18 décembre, 09:01 - `garder-le-filament-v1` posé, machine prête
+
+Document 121, ADR-089. Les deux interrupteurs sont posés et coupés. Point de reprise :
+1. premier enchaînement avec les deux allumés : après la fin, relire
+   `kctrl_filament_keep` (`kept_count`, `last`) et `kctrl_end` (`kept_by_choice`) ;
+   la buse doit garder le filament, sans passage au cutter ;
+2. départ suivant : purge seule sur la même case, `kctrl_z_keep` (`soaking`,
+   `soak_count`) ; le plateau doit tenir 25 s avant le trait d'amorce ;
+3. vérifier aussi le point 1 de l'entrée du 17 décembre (`M84` de l'écran).
+Retour arrière, au repos et sans Z gardé : `deploy.py rollback` dans
+`packages/k1-control-v1/garder-le-filament-v1`, avant celui de `garder-le-z-v1`.
+
 ## 17 décembre, 19:00 - `garder-le-z-v1` posé, machine prête
 
 Document 120, ADR-088. Point de reprise :
 1. premier enchaînement : relire `kctrl_z_keep` (`state`, `note`, `kept`) après la fin,
    puis le départ sans palpage et sa première couche ; si la note dit « moteurs
    coupés » juste après une fin, l'écran envoie son propre `M84` ;
-2. second paquet `garder-le-filament-v1` (ADR-089, document 121) : **construit,
-   testé, vérifié en lecture seule sur la machine, pas posé**. Interrupteur
-   « Garder Le Filament » (fin normale sans coupe ni rembobinage) et, sur Z gardé,
-   plateau qui chauffe pendant le chargement puis tient 25 s avant le trait
-   d'amorce. Pose (`deploy.py install` puis `validate`) après le premier
-   enchaînement réussi du point 1, au repos et sans Z gardé (l'installeur refuse).
+2. second paquet `garder-le-filament-v1` : posé le 18 décembre (entrée au-dessus).
 Retour arrière, au repos : `deploy.py rollback` dans `packages/k1-control-v1/garder-le-z-v1`,
 avant celui de `relay-grip-v3`.
 

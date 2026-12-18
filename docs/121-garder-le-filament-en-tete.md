@@ -1,8 +1,9 @@
 # 121 - Garder le filament en tête
 
 Paquet : `packages/k1-control-v1/garder-le-filament-v1`. Décision : ADR-089.
-État : construit et testé hors imprimante le 17 décembre ; pas posé. Pose prévue
-après un premier enchaînement réussi avec « Garder le Z » (document 120).
+État : posé le 18 décembre 2026 à 09:01, au repos, `INSTALLED` puis `VALIDATED`.
+Thomas a choisi de le poser avant le premier enchaînement avec « Garder le Z »
+(document 120), pour tester les deux interrupteurs dans le même enchaînement.
 
 ## Ce que voit Thomas
 
