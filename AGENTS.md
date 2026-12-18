@@ -35,6 +35,9 @@ reviennent à zéro à chaque départ (ADR-086, document 118, posé le 17 décem
 Interrupteur « Garder Le Z » : allumé, une fin normale garde le Z moteurs sous
 tension et le départ suivant ne palpe pas ; tout doute l'éteint, éteint = buse à
 nettoyer (ADR-088, document 120, posé le 17 décembre 2026).
+Interrupteur « Garder Le Filament » : allumé, une fin normale garde le filament en
+tête sans cutter ni rembobinage ; sur Z gardé, le plateau tient 25 s avant le trait
+d'amorce (ADR-089, document 121, posé le 18 décembre 2026).
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 

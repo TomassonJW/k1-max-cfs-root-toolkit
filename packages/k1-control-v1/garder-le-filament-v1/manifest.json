@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "name": "garder-le-filament-v1",
+ "adr": "ADR-089",
+ "document": "docs/121-garder-le-filament-en-tete.md",
+ "files": [
+  {
+   "name": "kctrl_end.py",
+   "before_sha256": "06f1603c94114cdc52d65f2f9000a03af4fe2e576b0dc622bf71e30a78d5c48b",
+   "sha256": "20c5d4820088e1a5c91fd2845218d39196a518326418271f985bda6f6bcf8315"
+  },
+  {
+   "name": "kctrl_z_keep.py",
+   "before_sha256": "612500c0c64ff7e482e23498ccc898ce8f66b0d20bff5ce268e5c33f10b162d0",
+   "sha256": "6a428b2a25f072c86bb389d891a61e35084eb2aeb81ca24e80402de2ccda1760"
+  },
+  {
+   "name": "kctrl_filament_keep.py",
+   "before_sha256": null,
+   "sha256": "9f7a444cbd59f6e91274316252eb12fff7c32741c7dd5898edf44021a2930c9f"
+  },
+  {
+   "name": "k1-control-owned-start-print-v2.cfg",
+   "before_sha256": "dedd9341a0c636715a9a2beae4f41adbbc2f1c4b4def06201e865f6813999354",
+   "sha256": "284563826dbfb45b821cecd529ddc32b85c4457f8e013740df389f2423d89bfd",
+   "edits": [
+    [
+     "  M140 S{bed}\n  M190 S{bed}\n  G4 P{c.soak_seconds|int * 1000}\n",
+     "  M140 S{bed}\n  {% if kept %}\n  # Garder le Z (ADR-089, document 121): nothing touches the plate, so the\n  # bed heats while X and Y are homed and the filament loads or purges.\n  # KCTRL_BED_SOAK holds the prime line until it has held its target.\n  KCTRL_BED_SOAK_ARM TARGET={bed}\n  {% else %}\n  M190 S{bed}\n  G4 P{c.soak_seconds|int * 1000}\n  {% endif %}\n"
+    ],
+    [
+     "  _KCTRL_START_VERIFY PROFILE={profile} Z={saved_z|float} STAGE=after_cfs\n\n  _KCTRL_ASSERT_FILAMENT_ENGAGED STAGE=before_prime\n",
+     "  _KCTRL_START_VERIFY PROFILE={profile} Z={saved_z|float} STAGE=after_cfs\n\n  {% if kept %}\n  # The kept Z was measured on a bed at temperature: the prime line and the\n  # first part wait until the bed has held its target for bed_soak seconds.\n  KCTRL_BED_SOAK TARGET={bed}\n  {% endif %}\n  _KCTRL_ASSERT_FILAMENT_ENGAGED STAGE=before_prime\n"
+    ],
+    [
+     "[kctrl_z_keep]\n",
+     "[kctrl_z_keep]\n\n# Garder le filament (ADR-089, document 121): the \"Garder le filament\" switch\n# of the Mainsail Miscellaneous panel. Off at every Klipper start.\n[kctrl_filament_keep]\n"
+    ]
+   ]
+  }
+ ],
+ "protected": {
+  "/usr/share/klipper/klippy/extras/kctrl_start.py": "4af29999f82332b33fb219eb3dcd24be3985357e9645e085d2953fffd42b3c70",
+  "/usr/share/klipper/klippy/extras/kctrl_start_context.py": "8b6896eb7bea4b4e157441539eb497ef18f4ea1ea640041e54e4d0581c05d273",
+  "/usr/share/klipper/klippy/extras/kctrl_start_policy.py": "24466995c22d4c7e255d202ab555b1922be00f5fc40e8cd303e32567cd62f9c0",
+  "/usr/share/klipper/klippy/extras/kctrl_purge_guard.py": "92aa2efca450221cf582b97eb78ba636e9906edf2c73e14980866d05bc5338ca",
+  "/usr/share/klipper/klippy/extras/kctrl_bin_motion.py": "2f388f0ffcfaf7be3b1bf3f49f3da5045a0dc4baedd4823e60aa26354e98a8a8",
+  "/usr/share/klipper/klippy/extras/kctrl_buttons.py": "1893369d48bf33513ee1fc060852018e6982102d37364566fa644b337c360249"
+ },
+ "installer_sha256": "7c05de6ede15a583e67ec2952646986e9b63dde4ce0f3983672bff7795b84292"
+}
