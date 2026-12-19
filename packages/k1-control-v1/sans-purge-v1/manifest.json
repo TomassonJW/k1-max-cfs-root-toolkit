@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "name": "sans-purge-v1",
+ "adr": "ADR-090",
+ "document": "docs/122-sans-purge.md",
+ "files": [
+  {
+   "name": "kctrl_start.py",
+   "before_sha256": "4af29999f82332b33fb219eb3dcd24be3985357e9645e085d2953fffd42b3c70",
+   "sha256": "2e39052e9097f12618aa0d68d2f96d924b717006869371a29a4753ec2952e7db"
+  },
+  {
+   "name": "kctrl_z_keep.py",
+   "before_sha256": "6a428b2a25f072c86bb389d891a61e35084eb2aeb81ca24e80402de2ccda1760",
+   "sha256": "02c70eea0dc9ff874760bc365053d0dce736f1548943a0a9bc6bd453fcfd9cd4"
+  },
+  {
+   "name": "kctrl_filament_keep.py",
+   "before_sha256": "9f7a444cbd59f6e91274316252eb12fff7c32741c7dd5898edf44021a2930c9f",
+   "sha256": "21642cfe4739b8137236931a17fa049c6c2ab9ac37d6b4507da27aa63e034d06"
+  }
+ ],
+ "protected": {
+  "/usr/share/klipper/klippy/extras/kctrl_end.py": "20c5d4820088e1a5c91fd2845218d39196a518326418271f985bda6f6bcf8315",
+  "/usr/share/klipper/klippy/extras/kctrl_start_context.py": "8b6896eb7bea4b4e157441539eb497ef18f4ea1ea640041e54e4d0581c05d273",
+  "/usr/share/klipper/klippy/extras/kctrl_start_policy.py": "24466995c22d4c7e255d202ab555b1922be00f5fc40e8cd303e32567cd62f9c0",
+  "/usr/share/klipper/klippy/extras/kctrl_purge_guard.py": "92aa2efca450221cf582b97eb78ba636e9906edf2c73e14980866d05bc5338ca",
+  "/usr/share/klipper/klippy/extras/kctrl_bin_motion.py": "2f388f0ffcfaf7be3b1bf3f49f3da5045a0dc4baedd4823e60aa26354e98a8a8",
+  "/usr/share/klipper/klippy/extras/kctrl_buttons.py": "1893369d48bf33513ee1fc060852018e6982102d37364566fa644b337c360249",
+  "/usr/data/printer_data/config/k1-control-owned-start-print-v2.cfg": "284563826dbfb45b821cecd529ddc32b85c4457f8e013740df389f2423d89bfd"
+ },
+ "installer_sha256": "68cdcae6f13854b1e951e7313058311103d373be3aea163440cf57e326385aa4"
+}
