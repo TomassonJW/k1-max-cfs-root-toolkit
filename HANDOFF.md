@@ -1,15 +1,15 @@
 # HANDOFF — index de reprise
 
-## 19 décembre - `sans-purge-v1` prêt, pas posé
+## 19 décembre, 21:46 - `sans-purge-v1` posé, machine prête
 
 Document 122, ADR-090. Point de reprise :
-1. poser au repos quand Thomas accepte de perdre le Z gardé (l'installeur refuse
-   sinon) : `deploy.py install` puis `validate` dans
-   `packages/k1-control-v1/sans-purge-v1`, puis passer les documents à « posé » ;
-2. premier départ : palpage, buse nettoyée à la main ; allumer les trois
-   interrupteurs dans l'ordre ; le départ suivant ne purge pas ;
-3. relire `kctrl_start.no_purge`, `kctrl_filament_keep.skipped_count` et la première
-   couche.
+1. premier départ, sur T1A (restée en tête, sans route CFS depuis le redémarrage : une
+   autre case serait refusée) : palpage, buse nettoyée à la main, purge ; les trois
+   interrupteurs allumés dans l'ordre ; le départ suivant ne purge pas ;
+2. relire alors `kctrl_start.no_purge`, `kctrl_filament_keep.skipped_count` et la
+   première couche.
+Retour arrière, au repos et sans Z gardé : `deploy.py rollback` dans
+`packages/k1-control-v1/sans-purge-v1`, avant celui de `garder-le-filament-v1`.
 
 ## 18 décembre, 13:55 - premier enchaînement réussi avec les deux interrupteurs
 

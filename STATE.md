@@ -1,12 +1,14 @@
 # STATE
 
-## 19 décembre - `sans-purge-v1` prêt, pas posé
+## 19 décembre, 21:46 - `sans-purge-v1` posé, machine prête
 
 Quatre enchaînements réussis avec le Z et le filament gardés, Z 0,035 repris. Demande
 de Thomas : supprimer aussi la purge sur un filament gardé, et lier les modes. Troisième
-interrupteur « Sans Purge » ; chaîne Garder le Z, Garder le filament, Sans purge. Testé
-hors imprimante, fichiers en service vérifiés en lecture seule. Pas posé : impression en
-cours, et la pose perd le Z gardé. ADR-090, document 122.
+interrupteur « Sans Purge » ; chaîne Garder le Z, Garder le filament, Sans purge. Posé au
+repos, Z gardé perdu avec l'accord de Thomas : `INSTALLED` puis `VALIDATED`, trois
+interrupteurs publiés et coupés, chauffes à zéro, deux CFS connectés, Z 0,035 toujours
+enregistré, T1A en tête et enregistré. Pas encore vu : un départ sans purge. ADR-090,
+document 122.
 
 ## 18 décembre, 13:55 - premier enchaînement réussi avec les deux interrupteurs
 

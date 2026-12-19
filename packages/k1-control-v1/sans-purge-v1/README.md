@@ -1,6 +1,6 @@
 # sans-purge-v1
 
-ADR-090, document 122. **Pas posé.** Se pose par-dessus `garder-le-filament-v1`.
+ADR-090, document 122. **Posé le 19 décembre 2026 à 21:46.** Se pose par-dessus `garder-le-filament-v1`.
 
 | Fichier | Remplace celui de | Change |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 # 122 - Repartir sans purge
 
 Paquet : `packages/k1-control-v1/sans-purge-v1`. Décision : ADR-090.
-État : construit et testé hors imprimante le 19 décembre 2026 ; pas posé.
+État : posé le 19 décembre 2026 à 21:46, au repos, `INSTALLED` puis `VALIDATED`.
 
 ## Ce que voit Thomas
 
@@ -38,6 +38,7 @@ pousser.
 
 ## Preuves
 
+- Suite complète du dépôt : 8105 tests verts.
 - 607 tests du paquet : tous les départs en service, tout « Garder le Z » et
   l'attente du plateau rejoués sur les nouveaux modules ; chaîne des trois
   interrupteurs ; ticket ; départ sans purge et chacun de ses refus.

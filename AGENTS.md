@@ -38,6 +38,9 @@ nettoyer (ADR-088, document 120, posé le 17 décembre 2026).
 Interrupteur « Garder Le Filament » : allumé, une fin normale garde le filament en
 tête sans cutter ni rembobinage ; sur Z gardé, le plateau tient 25 s avant le trait
 d'amorce (ADR-089, document 121, posé le 18 décembre 2026).
+Interrupteur « Sans Purge » : le départ suivant sur la même case ne purge pas, au
+moindre doute il purge ; chaîne stricte Garder Le Z, Garder Le Filament, Sans Purge
+(ADR-090, document 122, posé le 19 décembre 2026).
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 

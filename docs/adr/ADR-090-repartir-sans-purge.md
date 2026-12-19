@@ -1,6 +1,6 @@
 # ADR-090 - Repartir sans purge sur un filament gardé
 
-Date : 19 décembre 2026. Statut : construit et testé hors imprimante, pas posé.
+Date : 19 décembre 2026. Statut : posé le 19 décembre 2026 à 21:46.
 Complète ADR-088 (« Garder le Z ») et ADR-089 (« Garder le filament »).
 
 ## Contexte
