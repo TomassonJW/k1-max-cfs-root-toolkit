@@ -1,5 +1,16 @@
 # HANDOFF — index de reprise
 
+## 19 décembre - `sans-purge-v1` prêt, pas posé
+
+Document 122, ADR-090. Point de reprise :
+1. poser au repos quand Thomas accepte de perdre le Z gardé (l'installeur refuse
+   sinon) : `deploy.py install` puis `validate` dans
+   `packages/k1-control-v1/sans-purge-v1`, puis passer les documents à « posé » ;
+2. premier départ : palpage, buse nettoyée à la main ; allumer les trois
+   interrupteurs dans l'ordre ; le départ suivant ne purge pas ;
+3. relire `kctrl_start.no_purge`, `kctrl_filament_keep.skipped_count` et la première
+   couche.
+
 ## 18 décembre, 13:55 - premier enchaînement réussi avec les deux interrupteurs
 
 Les points 1 à 3 de l'entrée de 09:01 et le point 1 du 17 décembre sont vus sur la
