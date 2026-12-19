@@ -3,7 +3,7 @@
 Date : 17 décembre 2026. Statut : posé le 18 décembre 2026 à 09:01, avant le
 premier enchaînement avec « Garder le Z » (ADR-088), à la demande de Thomas.
 Complète ADR-074 (l'annulation garde le filament) et ADR-088. Le point 1
-(interrupteurs indépendants) est remplacé par ADR-090 dès la pose de `sans-purge-v1`.
+(interrupteurs indépendants) est remplacé par ADR-090 depuis le 19 décembre 2026.
 
 ## Contexte
 
