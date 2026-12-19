@@ -1,5 +1,14 @@
 # STATE
 
+## 18 décembre, 13:55 - premier enchaînement réussi avec les deux interrupteurs
+
+Lu pendant la seconde impression, sans écriture : fin gardée avec T1A en tête, Z gardé
+(moteurs restés sous tension, l'écran n'a pas coupé), départ sans palpage, attente du
+plateau passée une fois. Première couche de la première impression imparfaite : Thomas
+a réglé le Z en direct, 0,045 devient 0,035, déjà enregistré pour le profil à 55 °C ;
+celui à 65 °C reste à 0,025. Thomas juge le reste bon. Pas encore vu : la fin de cette
+seconde impression et le départ qui reprendra 0,035.
+
 ## 18 décembre, 09:01 - `garder-le-filament-v1` posé, machine prête
 
 Posé au repos à la demande de Thomas, pour tester les deux interrupteurs dans le même
