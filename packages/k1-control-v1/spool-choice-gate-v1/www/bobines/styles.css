@@ -875,7 +875,21 @@ h1, h2, h3, p { margin: 0; }
 
 .spools-live { display: grid; gap: 6px; }
 .spools-live-head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.spools-live-lines { display: grid; gap: 2px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.spools-live-lines { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.spools-use { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.spools-use > .spools-row-main { flex: 1 1 200px; }
+.spools-figure { display: grid; gap: 2px; white-space: nowrap; }
+.spools-figure.is-low strong { color: var(--warn); }
+.spools-figure.is-warn strong { color: var(--danger); }
+
+/* What is left of the net the spool held new, then what this print took. */
+.spool .spools-used { color: var(--accent); font-size: 12px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.spools-gauge-box { display: block; width: 100%; }
+.spools-gauge { display: flex; flex: 1 0 100%; width: 100%; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); }
+.spools-gauge-left { background: var(--ok); }
+.spools-gauge-used { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, var(--accent-soft) 3px 6px); }
+.spools-gauge.is-low .spools-gauge-left { background: var(--warn); }
+.spools-gauge.is-warn .spools-gauge-left { background: var(--danger); }
 
 .spools-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .spools-search { flex: 1 1 220px; }

@@ -291,6 +291,44 @@ export function remainingText(remaining) {
   return parts.join(" · ");
 }
 
+// ---------------------------------------------------------------- live count
+// The millimetres the running count already took from each spool. The K1 takes
+// them off the library once, at the end of the print: nothing here is sent.
+export function liveUse(live) {
+  const use = {};
+  for (const item of live && Array.isArray(live.spools) ? live.spools : []) {
+    const mm = item && item.spool ? Number(item.mm) : 0;
+    if (mm > 0) use[item.spool] = (use[item.spool] || 0) + mm;
+  }
+  return use;
+}
+
+// A spool as the end of the print will leave it if it stopped now: the same
+// roundings as the K1's print_end and remaining_of.
+export function spoolNow(spool, mm, gpm, lowG) {
+  const base = spool.remaining || null;
+  if (!(mm > 0)) return { remaining: base, low: Boolean(spool.low), used: null };
+  const used = { mm, g: gpm > 0 ? roundHalfAway(gramsOfMm(mm, gpm), 2) : null };
+  if (!base || base.net_g == null || used.g == null) return { remaining: base, low: Boolean(spool.low), used };
+  const left = base.net_g - used.g;
+  const net = roundHalfAway(Math.max(0, left), 2);
+  return {
+    remaining: { net_g: net, exhausted: Boolean(base.exhausted) || left < 0, shown: shown(net, spool.initial_net_g, gpm) },
+    low: Number.isFinite(lowG) ? net < lowG : Boolean(spool.low),
+    used,
+  };
+}
+
+// The gauge of a spool, in percent of the net it held new: what is left, and
+// beside it what this print took. null when one of the two is not known.
+export function gaugeOf(spool, now) {
+  const initial = Number(spool.initial_net_g);
+  if (!(initial > 0) || !now.remaining || now.remaining.net_g == null) return null;
+  const left = Math.min(100, Math.max(0, percentOf(now.remaining.net_g, initial)));
+  const used = now.used && now.used.g ? Math.min(100 - left, percentOf(now.used.g, initial)) : 0;
+  return { left: roundHalfAway(left, 1), used: roundHalfAway(used, 1) };
+}
+
 // A spool at its end: "Terminée" comes first among its actions.
 export function nearlyEmpty(remaining) {
   if (!remaining || remaining.net_g == null) return false;

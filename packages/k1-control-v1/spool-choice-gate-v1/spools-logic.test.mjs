@@ -8,6 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as logic from "./www/bobines/spools-logic.js";
+import { gaugeOf, liveUse, spoolNow } from "./www/bobines/spools-logic.js";
 import { colourName } from "./www/bobines/logic.js";
 import { mountManager } from "./www/bobines/spools.js";
 
@@ -793,5 +794,91 @@ test("the button sits over the top bar when there is room, round, or at the bott
   assert.deepEqual(layout(1905, 1010, 221, 304), ["top:6px;bottom:auto;right:903px;z-index:9", false]);
   pill.hidden = true;
   assert.deepEqual(layout(375, 167, 159, 48), ["bottom:16px;right:16px", true]);
+  ui.quiet();
+});
+
+// ---------------------------------------------------------------- live count
+const GPM = logic.gramsPerMetre(1.24, 1.75);
+function counting(spools, extra) {
+  return Object.assign({ period: { kind: "job", id: "J1", file: "cube.gcode", start: 1, notes: [] }, route: "T1A", spools, waiting_mm: 0 }, extra);
+}
+
+test("the live count adds up per spool and leaves out what has no spool yet", () => {
+  assert.deepEqual(liveUse(counting([{ slot: "T1A", spool: "B001", mm: 1000 }, { slot: "T2A", spool: "B001", mm: 500.5 },
+    { slot: "T1B", spool: "", mm: 70 }, { slot: "T1C", spool: "B002", mm: 0 }])), { B001: 1500.5 });
+  for (const nothing of [null, undefined, {}, { spools: null }]) assert.deepEqual(liveUse(nothing), {});
+});
+
+test("a spool now is what the end of the print would leave, and never changes the library's", () => {
+  const spool = sampleSpool("B001");
+  const kept = copy(spool);
+  const now = spoolNow(spool, 14719.8, GPM, 100);
+  assert.equal(now.used.g, 43.9);
+  assert.equal(now.remaining.net_g, 756.1);
+  assert.deepEqual(now.remaining.shown, { g: 756, percent: 76, m: 254 });
+  assert.equal(now.low, false);
+  assert.deepEqual(gaugeOf(spool, now), { left: 75.6, used: 4.4 });
+  assert.deepEqual(spool, kept);
+  // Nothing counted: the library's own figures, untouched.
+  assert.deepEqual(spoolNow(spool, 0, GPM, 100), { remaining: spool.remaining, low: false, used: null });
+});
+
+test("a spool the print brings under the threshold is low, past zero exhausted", () => {
+  const spool = sampleSpool("B001", { remaining: { net_g: 120, exhausted: false, shown: { g: 120, percent: 12, m: 40 }, gross_g: 370 } });
+  assert.equal(spoolNow(spool, 10000, GPM, 100).low, true);
+  const over = spoolNow(spool, 50000, GPM, 100);
+  assert.deepEqual([over.remaining.net_g, over.remaining.exhausted], [0, true]);
+  assert.deepEqual(gaugeOf(spool, over), { left: 0, used: 14.9 });
+  // A remaining nobody typed, or a fiche without density, stays unknown.
+  const unknown = sampleSpool("B001", { remaining: { net_g: null, exhausted: false, shown: null, gross_g: null } });
+  assert.equal(spoolNow(unknown, 1000, GPM, 100).remaining.net_g, null);
+  assert.equal(gaugeOf(unknown, spoolNow(unknown, 1000, GPM, 100)), null);
+  assert.deepEqual(spoolNow(spool, 1000, 0, 100).used, { mm: 1000, g: null });
+});
+
+test("the window follows the print on every spool it used, sends nothing, and keeps what is being typed", async (t) => {
+  const status = sampleStatus();
+  status.klippy.printing = true;
+  status.counter.live = counting([{ slot: "T1A", spool: "B001", mm: 14719.8 }]);
+  const ui = await opened(t, { status });
+  assert.match(ui.text(), /Cette impression/);
+  assert.match(ui.node("slot-T1A").textContent, /~756 g · 76 % · 254 m−14,7 m · 44 g cette impression/);
+  assert.doesNotMatch(ui.node("slot-T1C").textContent, /cette impression/);
+  assert.match(ui.node("live").textContent, /T1A · engagéeconsommé14,7 m · 44 greste estimé~756 g/);
+  // A relay to another spool: both are followed, the card is not rebuilt.
+  const card = ui.node("slot-T1A");
+  ui.server.status = copy(status);
+  ui.server.status.counter.live = counting([{ slot: "T1A", spool: "B001", mm: 20000 }, { slot: "T1C", spool: "B002", mm: 1000 }], { route: "T1C" });
+  ui.advance(5000); ui.tick(); await flush();
+  assert.equal(ui.node("slot-T1A"), card);
+  assert.match(card.textContent, /~740 g.*−20 m · 60 g cette impression/);
+  assert.match(ui.node("slot-T1C").textContent, /~797 g.*−1 m · 3 g cette impression/);
+  assert.match(ui.node("live").textContent, /T1C · engagée/);
+  // The spool's own window: live on top, the typed figure left alone.
+  ui.click("slot-T1A"); ui.click("slot-open");
+  assert.match(ui.text(), /Mieux vaut attendre la fin pour peser/);
+  ui.type("rest-net", "700");
+  ui.server.status = copy(ui.server.status);
+  ui.server.status.counter.live.spools[0].mm = 30000;
+  ui.advance(5000); ui.tick(); await flush();
+  assert.match(ui.text(), /~711 g.*−30 m · 89 g cette impression, décompté à la fin/);
+  assert.equal(ui.node("rest-net").value, "700");
+  assert.deepEqual(ui.posts(), []);
+  ui.quiet();
+});
+
+test("once the K1 has taken the print off the library, the live line goes away", async (t) => {
+  const status = sampleStatus();
+  status.counter.live = counting([{ slot: "T1A", spool: "B001", mm: 14719.8 }]);
+  const ui = await opened(t, { status });
+  const during = ui.node("slot-T1A").textContent.match(/~\d+ g · \d+ % · \d+ m/)[0];
+  ui.server.status = withSpool(copy(status), "B001", { remaining: { net_g: 756.1, exhausted: false, shown: { g: 756, percent: 76, m: 254 }, gross_g: 1006 } }, 4);
+  ui.server.status.counter.live = { period: null, route: "T1A", spools: [], waiting_mm: 0 };
+  ui.advance(5000); ui.tick(); await flush();
+  const after = ui.node("slot-T1A");
+  assert.ok(after.textContent.includes(during));
+  assert.equal(ui.api.state.refs.live.textContent.includes("consommé"), false);
+  assert.match(ui.text(), /Décompte/);
+  assert.doesNotMatch(ui.text(), /Cette impression/);
   ui.quiet();
 });
