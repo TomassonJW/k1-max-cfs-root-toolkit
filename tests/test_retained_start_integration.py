@@ -59,10 +59,12 @@ class Machine:
         self.now = 1.
         self.events, self.handlers, self.outputs, self.timers = [], {}, [], []
         self.position = [150., 150., .3, 0.]
+        self.position_e = 0.
         self.abs_xyz, self.abs_e = True, True
         self.saved = {}
         self.callback = lambda command: None
         self.buffer, self.ack = 0, True
+        self.wheel = -1000.          # the CFS measuring wheel, down when feeding
         self.ref_success = True
         self.load_success = True
         self.current_success = True
@@ -105,6 +107,7 @@ class Machine:
         self.action = SimpleNamespace(
             communication_set_box_mode=self.set_mode, send_data=self.send_data,
             communication_get_buffer_state=self.read_buffer,
+            communication_measuring_wheel=self.read_wheel,
             box_state=SimpleNamespace(get_Tn_inner_data=lambda *a, **k: self.buffer),
             update_filament_pos=self.commit, box_save=SimpleNamespace(last_cmd=route),
             extrude_tnn=None)
@@ -160,6 +163,15 @@ class Machine:
         assert address in (b'\x01', b'\x02') and command == b'\x0a' and timeout == 2
         self.events.append(('box_read', address[0]))
         return self.ack
+    def read_wheel(self, addr, action):
+        assert action == 'GET'
+        self.events.append(('wheel', addr, self.wheel))
+        if self.ack: self.data['box']['T%d' % addr]['measuring_wheel'] = self.wheel
+        self.callback('wheel_read')
+        return self.ack
+    def turns(self):
+        """The wheel follows the pushes, unless the filament is not taken."""
+        return self.buffer == 0
     def read_buffer(self, addr):
         self.events.append(('buffer', addr, self.buffer))
         self.callback('buffer_read')
@@ -208,6 +220,9 @@ class Machine:
                     homed=self.data['toolhead']['homed_axes'] == 'xyz')
                 self.position = target
                 self.envelope.commit(latch)
+                if target[3] > self.position_e and self.turns():
+                    self.wheel -= target[3] - self.position_e
+                self.position_e = target[3]
                 self.events.append(('move', tuple(target)))
             elif command == 'T0': self.change.run_stock('T0', {'physical': 'T1B'}, self.stock, Gcmd())
             self.callback(line)

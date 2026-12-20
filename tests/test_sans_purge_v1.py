@@ -61,6 +61,10 @@ pytest_generate_tests = zt.pytest_generate_tests
 
 @pytest.fixture(autouse=True)
 def new_module(monkeypatch, request):
+    adopt(monkeypatch, request)
+
+
+def adopt(monkeypatch, request):
     monkeypatch.setattr(zt, 'module', module)
     monkeypatch.setattr(zt, 'keep_module', KEEP)
     monkeypatch.setattr(zt.Printer, 'getfloat', lambda self, key, default, **bounds: default,
