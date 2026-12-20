@@ -1,11 +1,17 @@
 # STATE
 
-## 20 décembre - reste des bobines en direct, prêt, pas posé
+## 20 décembre, 05:55 - reste des bobines en direct posé, machine prête
 
-Premier départ sans purge vu sur la machine (`no_purge` vrai, `skipped_count` 1, T1A) ;
-première couche à confirmer par Thomas. Page Bobines : consommé et reste estimé de chaque
-bobine pendant l'impression, calculés dans le navigateur depuis le compteur existant ;
-décompte de fin inchangé. Trois fichiers de page, aucun redémarrage. Document 123.
+Page Bobines : consommé et reste estimé de chaque bobine pendant l'impression, calculés
+dans le navigateur depuis le compteur existant ; décompte de fin inchangé. Posé au repos,
+trois fichiers de page, aucun redémarrage : Z et T1C restent gardés. Pas encore vu : le
+panneau « Cette impression » pendant une impression. Document 123.
+
+Nuit du 19 au 20 : premier départ sans purge vu (`no_purge` vrai, T1A), impression de
+6 h 37 finie, 233,49 g comptés pour 233,15 g prévus. Le relais T1A vers T1C a échoué à
+02:17 : chargement refusé à 02:19 par `key845` (buse annoncée bouchée) avec le filament
+en tête, reprise par purge au bac à 02:24, impression relancée à 02:25:59 ; une seconde
+reprise à 02:28:57 n'est pas expliquée. Z gardé et enregistré à 55 °C : 0,110.
 
 ## 19 décembre, 21:46 - `sans-purge-v1` posé, machine prête
 

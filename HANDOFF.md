@@ -1,11 +1,13 @@
 # HANDOFF — index de reprise
 
-## 20 décembre - reste des bobines en direct, prêt, pas posé
+## 20 décembre, 05:55 - reste des bobines en direct posé, machine prête
 
-Document 123. Point de reprise : au repos, copier `spools.js`, `spools-logic.js` et
-`styles.css` dans `backups/bobines-reste-en-direct-v1/new` sur la K1, lancer
-`spool-manager-install-v1/pose-reste-en-direct.sh`, recharger Mainsail, puis passer le
-document 123 à « posé ». Le Z et le filament gardés ne sont pas touchés.
+Document 123. Z (0,110) et T1C gardés, trois interrupteurs suivis. Point de reprise :
+1. à la prochaine impression, ouvrir Bobines et vérifier le panneau « Cette impression » ;
+2. auditer le relais raté de 02:17 (`key845`, T1A vers T1C, filament pourtant en tête) et
+   la seconde reprise de 02:28:57, journal `klippy.log` du 20 décembre, fenêtre bornée ;
+3. B-013 (T1A) est épuisée selon le décompte : à remplacer et à ranger dans Bobines.
+Retour arrière de la page : `backups/bobines-reste-en-direct-v1/old` sur la K1.
 
 ## 19 décembre, 21:46 - `sans-purge-v1` posé, machine prête
 
