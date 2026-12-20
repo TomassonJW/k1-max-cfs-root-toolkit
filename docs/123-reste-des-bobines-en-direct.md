@@ -3,7 +3,7 @@
 Demande de Thomas du 20 décembre 2026 : voir pendant l'impression, en mètres et en
 grammes, ce qui est consommé et ce qui reste sur la bobine en cours et sur celles déjà
 utilisées, sans toucher au décompte de fin.
-État : construit et testé hors imprimante, pas posé.
+État : posé le 20 décembre 2026 à 05:55, imprimante au repos, sans redémarrage.
 
 ## Ce que voit Thomas
 
@@ -40,6 +40,12 @@ du document 102 et n'est pas modifié ; la fiche conseille d'attendre la fin pou
   enregistrés après la fin.
 - Données réelles lues pendant une impression : 15 241 mm au compteur, 15 241,2 mm selon
   Klipper (`filament_used`).
+
+- Après la pose : les trois fichiers servis par la passerelle ont les empreintes prévues ;
+  fenêtre Bobines ouverte dans Mainsail, sept cartes avec reste et jauge. Le panneau
+  « Cette impression » n'a pas encore été vu sur la machine : aucune impression depuis.
+- Impression finie juste avant (`_LF_Lid_PLA_6h37m.gcode`) : B-013 107,17 g et B-017
+  126,32 g, soit 233,49 g pour 233,15 g prévus par le trancheur.
 
 ## Pose
 
