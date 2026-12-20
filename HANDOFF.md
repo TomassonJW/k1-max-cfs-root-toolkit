@@ -1,5 +1,13 @@
 # HANDOFF — index de reprise
 
+## 20 décembre, 10:32 - `interrupteurs-en-chaine-v1` posé, machine prête
+
+Document 125, ADR-092. Les trois interrupteurs sont allumés, aucun Z gardé : le premier
+départ palpe, buse nettoyée à la main. Le point de reprise reste celui de l'entrée de
+10:20, sans avoir à rallumer les interrupteurs.
+Retour arrière, au repos et sans Z gardé : `deploy.py rollback` dans
+`packages/k1-control-v1/interrupteurs-en-chaine-v1`, avant celui de `reprise-preuve-roue-v1`.
+
 ## 20 décembre, 10:20 - `reprise-preuve-roue-v1` posé, machine prête
 
 Document 124, ADR-091 ; remplace le point 2 de l'entrée de 05:55, et le Z n'est plus gardé.

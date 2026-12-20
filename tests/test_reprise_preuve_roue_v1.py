@@ -60,6 +60,10 @@ START_PUSH = sp.PUSH
 
 @pytest.fixture(autouse=True)
 def new_module(monkeypatch, request):
+    adopt(monkeypatch, request)
+
+
+def adopt(monkeypatch, request):
     monkeypatch.setattr(sp, 'module', module)
     monkeypatch.setattr(sp, 'policy', policy)
     sp.adopt(monkeypatch, request)

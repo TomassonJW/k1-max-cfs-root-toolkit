@@ -22,7 +22,7 @@ PAGE = os.path.join(PACKAGE, "www", "bobines")
 GATEWAY = os.path.join(ROOT, "packages", "k1-control-v1", "gateway-private-lan-no-auth-v1",
                        "nginx.conf")
 PAGE_FILES = ["index.html", "styles.css", "app.js", "bobines.js", "overlay.js", "logic.js",
-              "spools.js", "spools-logic.js"]
+              "spools.js", "spools-logic.js", "misc-order.js"]
 SPOOL_COMPONENT = os.path.join(ROOT, "packages", "k1-control-v1", "spool-manager-v1",
                                "kctrl_spools.py")
 
