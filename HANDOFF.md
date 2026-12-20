@@ -1,5 +1,12 @@
 # HANDOFF — index de reprise
 
+## 20 décembre - `reprise-preuve-roue-v1` prêt, pas posé
+
+Document 124, ADR-091 ; remplace le point 2 de l'entrée de 05:55. Point de reprise : avec
+l'accord de Thomas, au repos et sans Z gardé (Klipper redémarre), `deploy.py install` dans
+`packages/k1-control-v1/reprise-preuve-roue-v1`, puis relire `kctrl_start.wheel` à la
+première purge : environ 140 mm poussés, au moins 70 mesurés.
+
 ## 20 décembre, 05:55 - reste des bobines en direct posé, machine prête
 
 Document 123. Z (0,110) et T1C gardés, trois interrupteurs suivis. Point de reprise :
