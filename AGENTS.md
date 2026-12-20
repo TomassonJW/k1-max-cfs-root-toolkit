@@ -41,6 +41,9 @@ d'amorce (ADR-089, document 121, posé le 18 décembre 2026).
 Interrupteur « Sans Purge » : le départ suivant sur la même case ne purge pas, au
 moindre doute il purge ; chaîne stricte Garder Le Z, Garder Le Filament, Sans Purge
 (ADR-090, document 122, posé le 19 décembre 2026).
+Une purge n'est bonne que si la roue de mesure du CFS a vu passer le filament ; le tampon
+ne prouve rien, il se lit pareil buse bouchée (ADR-091, document 124, posé le
+20 décembre 2026).
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 

@@ -1,6 +1,6 @@
 # reprise-preuve-roue-v1
 
-ADR-091, document 124. **Pas posé.** Se pose par-dessus `sans-purge-v1`.
+ADR-091, document 124. **Posé le 20 décembre 2026 vers 10:20.** Se pose par-dessus `sans-purge-v1`.
 
 `kctrl_start.py` remplace celui de `sans-purge-v1` : une purge n'est déclarée bonne que
 si la roue de mesure du CFS a compté au moins la moitié du filament poussé. Avant, un

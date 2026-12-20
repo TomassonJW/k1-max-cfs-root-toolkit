@@ -1,11 +1,17 @@
 # HANDOFF — index de reprise
 
-## 20 décembre - `reprise-preuve-roue-v1` prêt, pas posé
+## 20 décembre, 10:20 - `reprise-preuve-roue-v1` posé, machine prête
 
-Document 124, ADR-091 ; remplace le point 2 de l'entrée de 05:55. Point de reprise : avec
-l'accord de Thomas, au repos et sans Z gardé (Klipper redémarre), `deploy.py install` dans
-`packages/k1-control-v1/reprise-preuve-roue-v1`, puis relire `kctrl_start.wheel` à la
-première purge : environ 140 mm poussés, au moins 70 mesurés.
+Document 124, ADR-091 ; remplace le point 2 de l'entrée de 05:55, et le Z n'est plus gardé.
+Point de reprise :
+1. premier départ sur T1C (restée en tête, sans route CFS depuis le redémarrage) : buse
+   nettoyée à la main, palpage, purge ; interrupteurs à rallumer dans l'ordre ;
+2. relire alors `kctrl_start.wheel` : 140 mm poussés, au moins 70 mesurés. Plus de 140
+   poussés ou un refus `buffer_consumption_unconfirmed` avec un filament qui sort bien :
+   seuil à revoir (`WHEEL_SHARE`, `WHEEL_MOVED`) ;
+3. idée suivante : surveiller la roue pendant l'impression pour voir une buse qui se bouche.
+Retour arrière, au repos et sans Z gardé : `deploy.py rollback` dans
+`packages/k1-control-v1/reprise-preuve-roue-v1`, avant celui de `sans-purge-v1`.
 
 ## 20 décembre, 05:55 - reste des bobines en direct posé, machine prête
 

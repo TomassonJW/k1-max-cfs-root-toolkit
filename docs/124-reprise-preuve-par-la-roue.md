@@ -1,7 +1,7 @@
 # 124 - Reprise : la roue du CFS prouve que le filament sort
 
 Suite du relais raté du 20 décembre 2026. Paquet `reprise-preuve-roue-v1`, ADR-091.
-État : construit et testé hors imprimante, pas posé.
+État : posé le 20 décembre 2026 vers 10:20, imprimante au repos.
 
 ## La nuit du 20 décembre
 
@@ -33,6 +33,11 @@ Suite du relais raté du 20 décembre 2026. Paquet `reprise-preuve-roue-v1`, ADR
 - 619 tests : tous ceux de départ, de relais et de reprise rejoués, la nuit du 20
   décembre reproduite sur l'ancien module (il repart à vide) et refusée par le nouveau,
   buse à moitié bouchée, tampon plein au départ, roue muette ou remise à zéro.
+
+- Après la pose : `INSTALLED` puis `VALIDATED`, deux CFS connectés, chauffes à zéro, Z
+  0,110 toujours enregistré à 55 °C. Roue lue une fois sur chaque CFS par la commande du
+  firmware, sans mouvement : valeurs lisibles et publiées. Pas encore vu : une purge
+  jugée par la roue.
 
 ## Pose
 
