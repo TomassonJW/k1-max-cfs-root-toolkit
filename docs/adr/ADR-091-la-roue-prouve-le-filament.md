@@ -1,6 +1,6 @@
 # ADR-091 - La roue de mesure du CFS prouve que le filament avance
 
-Date : 20 décembre 2026. Statut : construit et testé, pas posé.
+Date : 20 décembre 2026. Statut : posé le 20 décembre 2026 vers 10:20.
 Remplace la preuve par le tampon d'ADR-081 et d'ADR-086.
 
 ## Contexte

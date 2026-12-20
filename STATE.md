@@ -1,12 +1,15 @@
 # STATE
 
-## 20 décembre - reprise sur buse bouchée corrigée, prête, pas posée
+## 20 décembre, 10:20 - `reprise-preuve-roue-v1` posé, machine prête
 
 Cause du relais raté de la nuit, dite par Thomas : filament coincé à l'entrée de la buse.
 Défaut de K1 Control : la reprise a relancé l'impression alors que rien ne sortait, car
 elle croyait le tampon du CFS, qui se lit pareil buse bouchée ou non. Elle exige désormais
 la roue de mesure du CFS (0,0 mm cette nuit-là, 124 à 149 mm sur 140 quand tout va bien).
-Paquet `reprise-preuve-roue-v1`, ADR-091, document 124.
+Posé au repos, Z gardé perdu avec l'accord de Thomas : `INSTALLED` puis `VALIDATED`, trois
+interrupteurs coupés, roue lisible sur les deux CFS, Z 0,110 toujours enregistré à 55 °C,
+T1C en tête et enregistré. Pas encore vu : une purge jugée par la roue. ADR-091,
+document 124.
 
 ## 20 décembre, 05:55 - reste des bobines en direct posé, machine prête
 
