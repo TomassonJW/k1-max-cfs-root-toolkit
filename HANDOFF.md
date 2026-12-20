@@ -1,5 +1,12 @@
 # HANDOFF — index de reprise
 
+## 20 décembre - reste des bobines en direct, prêt, pas posé
+
+Document 123. Point de reprise : au repos, copier `spools.js`, `spools-logic.js` et
+`styles.css` dans `backups/bobines-reste-en-direct-v1/new` sur la K1, lancer
+`spool-manager-install-v1/pose-reste-en-direct.sh`, recharger Mainsail, puis passer le
+document 123 à « posé ». Le Z et le filament gardés ne sont pas touchés.
+
 ## 19 décembre, 21:46 - `sans-purge-v1` posé, machine prête
 
 Document 122, ADR-090. Point de reprise :

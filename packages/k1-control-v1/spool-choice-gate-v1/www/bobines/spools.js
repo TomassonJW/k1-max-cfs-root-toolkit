@@ -14,10 +14,10 @@
 import { colourName, figure, gramsLabel, isLight, normaliseHex, shortName } from "./logic.js";
 import {
   DIAMETER, NAME_LIMIT, NOTES_LIMIT, OUTCOME_LABELS, SCOPES, SPOOL_MATERIALS, WRITE_RESULTS,
-  candidateSpools, colourKey, emptySpoolLine, emptySpoolName, ficheLine, ficheName, filterStock,
-  gramsOfMm, gramsPerMetre, idLabel, impactText, journalText, journalTone, materialRecord,
+  candidateSpools, colourKey, emptySpoolLine, emptySpoolName, ficheLine, ficheName, filterStock, gaugeOf,
+  gramsOfMm, gramsPerMetre, idLabel, impactText, journalText, journalTone, liveUse, materialRecord,
   materialTypes, materialsOfType, nearlyEmpty, parseNumber, placeableSpools, planText,
-  remainingFields, remainingFrom, remainingText, searchTares, slotStatus, stockFacets,
+  remainingFields, remainingFrom, remainingText, searchTares, slotStatus, spoolNow, stockFacets,
   suggestCrealityId, tareLines, touches, units, usersOf, whereText,
 } from "./spools-logic.js";
 
@@ -110,7 +110,7 @@ export function mountManager(root, options) {
     journal: null, journalRevision: -1, journalKey: "", journalAt: 0, journalError: "", journalLoading: false,
     open: false, tab: "cfs", sheet: null, busy: "", form: "compact",
     filters: { scope: "rangees", text: "", material: "", colour: "", place: "" }, journalFilter: "", showFiches: false, choices: {}, selected: new Set(), copies: "1",
-    signature: "", toastTimer: 0, fullWidth: 0, placed: "", refs: {}, resetScroll: false, liveKey: "",
+    signature: "", toastTimer: 0, fullWidth: 0, placed: "", refs: {}, resetScroll: false, liveKey: "", liveDraws: {},
   };
   function h(tag, attrs, ...children) {
     const node = document.createElement(tag);
@@ -411,6 +411,48 @@ export function mountManager(root, options) {
     const density = fiche ? Number(fiche.density) : 0;
     return density > 0 ? gramsPerMetre(density, Number(fiche.diameter_mm) || DIAMETER) : 0;
   }
+  // ---- the running count, shown over the library and never written to it
+  function liveCount() { return app.status && app.status.counter ? app.status.counter.live || null : null; }
+  function nowOf(spool) {
+    const settings = app.status.settings || {};
+    return spoolNow(spool, liveUse(liveCount())[spool.id] || 0, ficheGpm(spool.filament), Number(settings.low_g));
+  }
+  function toneOf(now) { return now.remaining && now.remaining.exhausted ? " is-warn" : now.low ? " is-low" : ""; }
+  function usedLine(used) { return metres(used.mm) + (used.g == null ? "" : " · " + grams(used.g)); }
+  function whenUsed() { const live = liveCount(); return live && live.period && live.period.kind === "job" ? "cette impression" : "hors impression"; }
+  // A node the count redraws on its own, without touching what is being typed.
+  function liveNode(key, tag, draw) {
+    const node = h(tag);
+    app.liveDraws[key] = () => draw(node);
+    draw(node);
+    return node;
+  }
+  function liveRemaining(key, tag, name, id) {
+    return liveNode(key, tag, (node) => {
+      const spool = spoolById(id);
+      if (!spool) return;
+      const now = nowOf(spool);
+      node.className = name + toneOf(now);
+      fill(node, document.createTextNode(remainingText(now.remaining)));
+    });
+  }
+  function gauge(spool) {
+    const now = nowOf(spool);
+    const share = gaugeOf(spool, now);
+    return share ? h("span", { class: "spools-gauge" + toneOf(now), "aria-hidden": "true" },
+      h("span", { class: "spools-gauge-left", style: "width:" + share.left + "%" }),
+      share.used ? h("span", { class: "spools-gauge-used", style: "width:" + share.used + "%" }) : null) : null;
+  }
+  function liveUsed(key, name, id, after) {
+    return liveNode(key, "span", (node) => {
+      const spool = spoolById(id);
+      if (!spool) return;
+      const used = nowOf(spool).used;
+      node.className = name;
+      node.hidden = !used;
+      fill(node, used ? document.createTextNode("−" + usedLine(used) + " " + whenUsed() + (after || "")) : null);
+    });
+  }
   function spoolLabel(spool) { return (spool.label || idLabel(spool.id)) + " · " + ficheName(ficheOf(spool.filament)); }
   function ficheOptionsList() {
     return entriesByName(app.status.filaments, ficheName).map(([id, fiche]) => [id, [ficheName(fiche), ficheLine(fiche)].filter(Boolean).join(" · ")]);
@@ -535,7 +577,7 @@ export function mountManager(root, options) {
   function statusKey(status) {
     if (!status) return null;
     const counter = status.counter || {};
-    return Object.assign({}, status, { counter: { restored: counter.restored, refused: counter.refused, period: Boolean(counter.live && counter.live.period) } });
+    return Object.assign({}, status, { counter: { restored: counter.restored, refused: counter.refused, period: counter.live && counter.live.period ? counter.live.period.kind : "" } });
   }
   function render() {
     renderLaunch();
@@ -556,6 +598,7 @@ export function mountManager(root, options) {
     const scroll = app.resetScroll ? 0 : body.scrollTop;
     app.resetScroll = false;
     app.refs = {};
+    app.liveDraws = {};
     app.liveKey = "";
     fill(head, headView());
     const notes = bannerViews();
@@ -820,12 +863,16 @@ export function mountManager(root, options) {
     const status = app.status;
     const attention = Array.isArray(status.attention) ? status.attention : [];
     const unassigned = Array.isArray(status.unassigned) ? status.unassigned : [];
+    const live = liveCount();
+    const job = Boolean(live && live.period && live.period.kind === "job");
+    const count = pane(job ? "Cette impression" : "Décompte", null, h("div", { class: "spools-live", ref: "live" }),
+      status.counting_verified ? null : note("Décompte pas encore vérifié par une pesée : pèse une bobine après une impression pour le confirmer.", "faint"));
     return [
       attention.length ? pane("À voir", attention.length, h("ul", { class: "spools-attention" }, attention.map((text) => h("li", null, text)))) : null,
       unassigned.length ? segmentsPane(unassigned) : null,
+      job ? count : null,
       slotsPane(),
-      pane("Décompte", null, h("div", { class: "spools-live", ref: "live" }),
-        status.counting_verified ? null : note("Décompte pas encore vérifié par une pesée : pèse une bobine après une impression pour le confirmer.", "faint")),
+      job ? null : count,
     ];
   }
   function segmentsPane(segments) {
@@ -879,7 +926,6 @@ export function mountManager(root, options) {
     else if (view.status === "a_verifier" || view.status === "attendue") classes.push("is-check");
     const blank = !spool && (view.status === "vide" || view.status === "hors_ligne");
     const kind = (fiche && fiche.material) || observed.type || (view.status === "hors_ligne" ? "hors ligne" : view.status === "vide" ? "vide" : "matériau inconnu");
-    const remaining = spool ? spool.remaining : null;
     return h("button", { class: classes.join(" "), type: "button", ref: "slot-" + view.slot, onclick: () => openSheet(makeSheet("slot", view.slot)) },
       observed.chip != null ? h("span", { class: "badge" }, "puce " + figure(observed.chip, 0) + " %") : null,
       h("span", { class: "slot-name" }, view.slot),
@@ -887,16 +933,19 @@ export function mountManager(root, options) {
       h("span", { class: "kind" }, kind),
       blank ? null : h("span", { class: "colour" }, main ? colourName(main) : "couleur inconnue", h("br"), h("span", { class: "hex" }, main ? "#" + main : "")),
       spool ? h("span", { class: "spools-card-id" }, spoolLabel(spool)) : null,
-      spool ? h("span", { class: "remain" + (remaining && remaining.exhausted ? " is-warn" : spool.low ? " is-low" : "") }, remainingText(remaining)) : null,
+      spool ? liveRemaining("slot-left-" + view.slot, "span", "remain", spool.id) : null,
+      spool ? liveNode("slot-gauge-" + view.slot, "span", (node) => { node.className = "spools-gauge-box"; const now = spoolById(spool.id); if (now) fill(node, gauge(now)); }) : null,
+      spool ? liveUsed("slot-used-" + view.slot, "spools-used", spool.id) : null,
       h("span", { class: "note is-" + status.tone }, capital(status.text)));
   }
   function renderLive() {
-    const node = app.refs.live;
-    if (!node) return;
-    const live = app.status && app.status.counter ? app.status.counter.live : null;
-    const key = JSON.stringify(live || null);
+    const live = liveCount();
+    const key = JSON.stringify([live, app.status ? app.status.revision : 0]);
     if (key === app.liveKey) return;
     app.liveKey = key;
+    for (const draw of Object.values(app.liveDraws)) draw();
+    const node = app.refs.live;
+    if (!node) return;
     fill(node, live ? liveView(live) : note("Décompte non disponible.", "faint"));
   }
   function liveView(live) {
@@ -904,16 +953,26 @@ export function mountManager(root, options) {
     const lines = [];
     for (const item of Array.isArray(live.spools) ? live.spools : []) {
       const spool = spoolById(item.spool);
+      const fiche = spool ? ficheOf(spool.filament) : null;
+      const now = spool ? nowOf(spool) : null;
       const gpm = spool ? ficheGpm(spool.filament) : 0;
-      lines.push(h("li", null, (item.slot ? item.slot + " · " : "") + (item.spool ? labelOf(item.spool) : "bobine inconnue") + " : " + metres(item.mm)
-        + (gpm ? " · " + grams(gramsOfMm(item.mm, gpm)) : "")));
+      lines.push(h("li", { class: "spools-use" },
+        swatch(fiche ? colourKey(fiche.colour || "") : "", "is-mini"),
+        h("span", { class: "spools-row-main" }, h("strong", null, spool ? spoolLabel(spool) : labelOf(item.spool)),
+          h("span", { class: "spools-sub" }, (item.slot || "emplacement inconnu") + (item.slot && item.slot === live.route ? " · engagée" : ""))),
+        h("span", { class: "spools-figure" }, h("span", { class: "spools-sub" }, "consommé"),
+          h("strong", null, usedLine({ mm: item.mm, g: gpm ? gramsOfMm(item.mm, gpm) : null }))),
+        now ? h("span", { class: "spools-figure" + toneOf(now) }, h("span", { class: "spools-sub" }, "reste estimé"),
+          h("strong", null, remainingText(now.remaining))) : null,
+        spool ? gauge(spool) : null));
     }
     const route = live.route == null ? "Filament engagé : inconnu" : live.route === "" ? "Aucun filament engagé" : "Filament engagé : " + live.route;
     return [
       h("p", { class: "spools-live-head" }, period && period.kind === "job" ? "Impression en cours" + (period.file ? " : " + shortName(period.file) : "") : "Hors impression"),
       lines.length ? h("ul", { class: "spools-live-lines" }, lines) : note("Aucun filament compté pour l'instant.", "faint"),
+      lines.length && period && period.kind === "job" ? note("Mesuré à l'extrudeur, purges comprises. Les bobines sont décomptées une seule fois, à la fin.", "faint") : null,
       live.waiting_mm > 0 ? note(metres(live.waiting_mm) + " pas encore attribués à une bobine.", "warn") : null,
-      note(route, "faint"),
+      live.route && lines.length && live.spools.some((item) => item.slot === live.route) ? null : note(route, "faint"),
       period && Array.isArray(period.notes) ? period.notes.map((text) => note(text, "faint")) : null,
     ];
   }
@@ -970,7 +1029,6 @@ export function mountManager(root, options) {
   }
   function stockRow(spool) {
     const fiche = ficheOf(spool.filament);
-    const remaining = spool.remaining;
     const id = spool.id, ticked = app.selected.has(id);
     return h("div", { class: "spools-line" + (ticked ? " is-ticked" : "") },
       h("label", { class: "spools-tick" }, h("input", { type: "checkbox", ref: "tick-" + id, checked: ticked, "aria-label": "Choisir " + labelOf(id),
@@ -979,7 +1037,7 @@ export function mountManager(root, options) {
         swatch(fiche ? colourKey(fiche.colour || "") : "", "is-mini"),
         h("span", { class: "spools-row-main" }, h("strong", null, spoolLabel(spool)),
           h("span", { class: "spools-sub" }, [ficheLine(fiche), whereText(spool)].filter(Boolean).join(" · "))),
-        h("span", { class: "spools-remain" + (remaining && remaining.exhausted ? " is-warn" : spool.low ? " is-low" : "") }, remainingText(remaining))),
+        liveRemaining("row-left-" + id, "span", "spools-remain", id)),
       h("span", { class: "spools-line-actions" },
         btn("+1 neuve", () => duplicate([id], 1), { ghost: true, ref: "dup-" + id, busy: "dup:" + id, title: "Ajouter au stock une bobine neuve identique" }),
         ARCHIVED.includes(spool.state) ? null
@@ -1162,7 +1220,8 @@ export function mountManager(root, options) {
       h("strong", null, spoolLabel(spool)),
       h("p", null, ((fiche && fiche.material) || "matière inconnue") + (fiche && fiche.creality_id != null && fiche.creality_id !== "" ? " · fiche Creality " + fiche.creality_id : "")),
       colourLine(own, "couleur inconnue"),
-      h("p", null, remainingText(spool.remaining)),
+      liveRemaining("sheet-slot-left", "p", "spools-remain", spool.id),
+      liveUsed("sheet-slot-used", "spools-sub", spool.id, ", décompté à la fin"),
     ] : [note(view.pending ? "rien (écriture en attente)" : "aucune bobine ici", "faint")];
     const last = view.last_write;
     const lastLine = last && last.result && last.result !== "ok" ? note("Dernière écriture : " + (WRITE_RESULTS[last.result] || last.result)
@@ -1283,7 +1342,6 @@ export function mountManager(root, options) {
   }
   function heroOf(spool) {
     const fiche = ficheOf(spool.filament);
-    const remaining = spool.remaining;
     const basis = spool.basis || {};
     const when = dayLabel(basis.on);
     const lines = [];
@@ -1298,12 +1356,14 @@ export function mountManager(root, options) {
       h("div", { class: "spools-hero-main" },
         h("p", { class: "spools-hero-title" }, spoolLabel(spool)),
         h("p", { class: "spools-sub" }, [ficheLine(fiche), whereText(spool)].filter(Boolean).join(" · ")),
-        h("p", { class: "spools-remain" + (remaining && remaining.exhausted ? " is-warn" : spool.low ? " is-low" : "") }, remainingText(remaining)),
+        liveRemaining("sheet-left", "p", "spools-remain", spool.id),
+        liveUsed("sheet-used", "spools-sub", spool.id, ", décompté à la fin"),
         lines.map((text) => h("p", { class: "spools-sub" }, sentence(text)))));
   }
   function restPane(sheet, spool) {
     return pane("Ce qui reste", null,
       note("Remplis un seul champ : les autres suivent. Un poids brut est une pesée, le reste une estimation."),
+      nowOf(spool).used ? note("Filament compté en cours : les champs montrent le reste d'avant, et tout ce qui est compté sera encore retiré à la fin. Mieux vaut attendre la fin pour peser.", "warn") : null,
       linkedInputs(sheet, remainingFields(spool.remaining)),
       h("p", { class: "spools-preview", ref: "rest-preview", "aria-live": "polite" }),
       conflictLine(sheet, "remaining"), errorOf(sheet, "remaining"),

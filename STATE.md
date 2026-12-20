@@ -1,5 +1,12 @@
 # STATE
 
+## 20 décembre - reste des bobines en direct, prêt, pas posé
+
+Premier départ sans purge vu sur la machine (`no_purge` vrai, `skipped_count` 1, T1A) ;
+première couche à confirmer par Thomas. Page Bobines : consommé et reste estimé de chaque
+bobine pendant l'impression, calculés dans le navigateur depuis le compteur existant ;
+décompte de fin inchangé. Trois fichiers de page, aucun redémarrage. Document 123.
+
 ## 19 décembre, 21:46 - `sans-purge-v1` posé, machine prête
 
 Quatre enchaînements réussis avec le Z et le filament gardés, Z 0,035 repris. Demande

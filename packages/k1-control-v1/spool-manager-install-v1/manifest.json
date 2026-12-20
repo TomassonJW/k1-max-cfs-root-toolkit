@@ -42,7 +42,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/styles.css",
       "before_sha256": "fc20dcef4e4c0c1eee0f9a301de8d8b295fa795088df57e7534e8a58ea3abaa8",
       "installed_sha256": "80c26e024e3b0c940bdd4c2651dec228d2dacda37b47271b82c4857260f2bad5",
-      "sha256": "a2e4fbff975caf52e463e3ab9b2de6c3cc59c9edd69d88577dc8e68bc292190a",
+      "sha256": "34c3b471e94137b65bb39fe8d2b799e21a857576ff5222535e64bfcbc00cef7c",
       "mode": "0644"
     },
     {
@@ -74,7 +74,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/spools.js",
       "before_sha256": null,
       "installed_sha256": "60711eada60f472d2e18d8b20342d193ffcbeaae1e0c475eace77b8d1f0725cc",
-      "sha256": "9809b7eab65f5eca4a691cf51f8cb8d6186cf55e9dc233fd356a3f71cc7cab20",
+      "sha256": "9f844f77b11c1efcaa8a7b80eff6c4e500f1a2760c2123a19e0030965709c361",
       "mode": "0644"
     },
     {
@@ -82,7 +82,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/spools-logic.js",
       "before_sha256": null,
       "installed_sha256": "4506ce153cee24b4a8f28cf3b7f2e3fcf831856313c7cb2b94c11630614cbbb8",
-      "sha256": "4506ce153cee24b4a8f28cf3b7f2e3fcf831856313c7cb2b94c11630614cbbb8",
+      "sha256": "5025d90fe211bf6336534c2cf18d16230005c355f0398b3674a51a88ee0495db",
       "mode": "0644"
     },
     {
