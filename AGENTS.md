@@ -44,6 +44,8 @@ moindre doute il purge ; chaîne stricte Garder Le Z, Garder Le Filament, Sans P
 Une purge n'est bonne que si la roue de mesure du CFS a vu passer le filament ; le tampon
 ne prouve rien, il se lit pareil buse bouchée (ADR-091, document 124, posé le
 20 décembre 2026).
+Allumer un de ces trois interrupteurs allume ceux d'avant, l'éteindre éteint ceux d'après
+(ADR-092, document 125, posé le 20 décembre 2026).
 
 ## Décisions courantes de Thomas — 23 septembre 2026
 

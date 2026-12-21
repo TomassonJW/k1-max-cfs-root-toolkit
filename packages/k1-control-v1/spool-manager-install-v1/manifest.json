@@ -66,7 +66,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/overlay.js",
       "before_sha256": "575e771297e4dbff15214e05ae88e956bbfec0d75107669a152ad2628e73f7fe",
       "installed_sha256": "209589d7961d6badd74a25ec08748e3dd0e916e19b82be8f02d6004b741cacec",
-      "sha256": "209589d7961d6badd74a25ec08748e3dd0e916e19b82be8f02d6004b741cacec",
+      "sha256": "36f8096005a79301f0e356a96bf211184cbca43a03ae3bab704b847bf36d7bf1",
       "mode": "0644"
     },
     {

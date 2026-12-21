@@ -1,5 +1,12 @@
 # STATE
 
+## 20 décembre, 10:32 - `interrupteurs-en-chaine-v1` posé, machine prête
+
+Demande de Thomas : un seul clic pour les trois interrupteurs, rangés sous « Power ».
+Posé au repos, aucun Z gardé : `INSTALLED` puis `VALIDATED`. Chaîne essayée sur la machine
+dans les deux sens, ordre vu dans le vrai Mainsail, chauffes à zéro, deux CFS connectés.
+Les trois interrupteurs sont laissés allumés, comme avant la pose. ADR-092, document 125.
+
 ## 20 décembre, 10:20 - `reprise-preuve-roue-v1` posé, machine prête
 
 Cause du relais raté de la nuit, dite par Thomas : filament coincé à l'entrée de la buse.

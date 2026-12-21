@@ -96,3 +96,8 @@ document.body.append(host);
 import("./spools.js")
   .then((module) => module.start())
   .catch((error) => console.warn("K1 Control: gestion des bobines indisponible", error));
+
+// The order of the switches in Mainsail's "Divers" panel (ADR-092), apart too.
+import("./misc-order.js")
+  .then((module) => module.start())
+  .catch((error) => console.warn("K1 Control: ordre des interrupteurs indisponible", error));
