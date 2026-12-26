@@ -649,7 +649,7 @@ test("the notes over the launch button come in order and need the manager", () =
   assert.equal(notes[0].text, "T2B : il manquera ~14 g");
   assert.equal(foreseen.length, 1);
   assert.match(notes[1].text, /^T1A : bobine sans puce/);
-  assert.equal(notes[2].text, "décompte non encore vérifié par pesée");
+  assert.equal(notes[2].text, "décompte pas encore vérifié");
   assert.deepEqual(startNotes(model, null, foreseen), []);
 });
 
@@ -720,7 +720,7 @@ test("start window reads the manager, warns without blocking and falls back with
     assert.match(unnamed.text(), /non identifiée/);
     assert.match(card(main, "T1C").text(), /vide/);
     assert.match(main.text(), /T1A : bobine sans puce que le CFS n'a pas identifiée/);
-    assert.match(main.text(), /décompte non encore vérifié par pesée/);
+    assert.match(main.text(), /décompte pas encore vérifié/);
     assert.doesNotMatch(main.text(), /reste ~/);
     // The operator connects the black filament to the nearly empty blue spool.
     card(main, "T2B").listeners.click();

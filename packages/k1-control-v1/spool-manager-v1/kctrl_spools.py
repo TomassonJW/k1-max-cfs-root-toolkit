@@ -70,6 +70,7 @@ MATERIALS_EVERY_S = 60
 FLUSH_RETRY_S = 30
 WRITE_TIMEOUT_S = 30
 QUERY_TIMEOUT_S = 10
+RUN_OUT_S = 120  # a slot left by a print and read empty that soon: its spool ran out
 READBACK_S = 3.0
 READBACK_STEP_S = 0.25
 JOURNAL_SHOWN = 200
@@ -183,6 +184,8 @@ class KctrlSpools(object):
         self.flush_after = 0.0
         self.unsaved = {}  # type: Dict[str, Dict[str, Any]]
         self.last_engaged = ""
+        self.left = None  # type: Optional[Dict[str, Any]]
+        self.run_out = {}  # type: Dict[str, str]
         self.subscribed = False
         self.connected = False
         self.closed = False
@@ -359,11 +362,35 @@ class KctrlSpools(object):
                                  "job": period["id"] if isinstance(period, dict) else "",
                                  "t": int(now)})
             self._notify("route")
+        if after and after != self.last_engaged:
+            self._leave(now, self.last_engaged, after)
         if after:
             self.last_engaged = after
         if "box" in found:
             self.observations = spools.observe_box(self.merged["box"])
             self._project(now)
+        self._watch_end(now)
+
+    def _leave(self, now: float, slot: str, after: str) -> None:
+        """A print goes from `slot` to `after`: was the spool left at its end?"""
+        links = self.counter.state["links"]
+        self.run_out = {spool: place for spool, place in self.run_out.items() if place != after}
+        self.left = None
+        if slot and links.get(slot) and self._job_open():
+            self.left = {"slot": slot, "spool": links[slot], "t": now}
+
+    def _watch_end(self, now: float) -> None:
+        """The slot just left reads empty: its spool ran out. A colour change leaves it full."""
+        left = self.left
+        if left is None:
+            return
+        if not 0 <= now - left["t"] <= RUN_OUT_S:
+            self.left = None
+            return
+        seen = self.observations.get(left["slot"]) or {}
+        if seen.get("connected") and seen.get("present") is False:
+            self.run_out[left["spool"]] = left["slot"]
+            self.left = None
 
     def _project(self, now: float) -> None:
         box = self.merged.get("box") or {}
@@ -375,6 +402,20 @@ class KctrlSpools(object):
             self.projection = projection
             self.sync_due = max(now + SLOT_SETTLE_S, self.ready_at + RESTART_SETTLE_S)
             self._notify("cfs")
+
+    async def _finish_spools(self, now: float) -> None:
+        """After the print and its count: the spools that ran out are finished."""
+        if not self.run_out or self.read_only or self.reports or self._printing() or self._job_open():
+            return
+        for ident, slot in sorted(self.run_out.items()):
+            try:
+                await self._mutate("run_out", {"id": ident, "slot": slot}, True)
+            except storage.StoreError:
+                logging.exception("K1 Control spools: finished spool not saved, retried")
+                return
+            except spools.ModelError:  # deleted meanwhile
+                logging.exception("K1 Control spools: finished spool refused")
+            self.run_out.pop(ident, None)
 
     async def _sync_slots(self, now: float) -> None:
         if self.sync_due is None or now < self.sync_due:
@@ -401,8 +442,8 @@ class KctrlSpools(object):
         except Exception:
             logging.exception("K1 Control spools: counter tick failed")
         async with self.lock:
-            for step in (self._flush_journal, self._flush_reports, self._sync_slots,
-                         self._flush_writes, self._save_checkpoint):
+            for step in (self._flush_journal, self._flush_reports, self._finish_spools,
+                         self._sync_slots, self._flush_writes, self._save_checkpoint):
                 try:
                     await step(now)
                 except Exception:
@@ -814,6 +855,7 @@ class KctrlSpools(object):
             "settings": copy.deepcopy(library["settings"]),
             "pending_cfs": copy.deepcopy(library["pending_cfs"]),
             "counting_verified": spools.counting_verified(library),
+            "finished_checked": spools.finished_checked(library),
             "unsaved_writes": sorted(self.unsaved),
             "reports_waiting": len(self.reports),
         }

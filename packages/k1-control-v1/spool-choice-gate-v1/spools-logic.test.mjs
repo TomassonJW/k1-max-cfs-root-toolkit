@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as logic from "./www/bobines/spools-logic.js";
-import { gaugeOf, liveUse, spoolNow } from "./www/bobines/spools-logic.js";
+import { countingText, gaugeOf, liveUse, spoolNow } from "./www/bobines/spools-logic.js";
 import { colourName } from "./www/bobines/logic.js";
 import { mountManager } from "./www/bobines/spools.js";
 
@@ -971,4 +971,10 @@ test("a K1 at rest foresees nothing", async (t) => {
   await flush();
   assert.doesNotMatch(rest.text(), /encore ~|Prévu ~|Pas de prévision/);
   rest.quiet();
+});
+
+test("le décompte dit sur quoi il repose", () => {
+  assert.equal(countingText({ finished_checked: 7, counting_verified: true }), "Décompte vérifié sur 7 bobines finies.");
+  assert.equal(countingText({ finished_checked: 0, counting_verified: true }), "Décompte vérifié par une pesée.");
+  assert.match(countingText({}), /pas encore vérifié/);
 });

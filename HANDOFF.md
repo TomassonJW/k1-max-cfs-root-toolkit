@@ -1,5 +1,13 @@
 # HANDOFF — index de reprise
 
+## 26 décembre, 16:32 - le décompte apprend des bobines finies, posé
+
+Document 127. Point de reprise : au prochain relais automatique, vérifier dans Bobines que la
+bobine vide est passée seule en « Terminée » après l'impression et que son emplacement attend
+la suivante. Si elle est restée « à ranger », lire la ligne de relais du journal des bobines.
+Retour arrière : copie `backups/bobines-apprentissage-v1/old`, au repos.
+L'entrée de 16:16 ci-dessous reste valable.
+
 ## 26 décembre, 16:16 - prévision des bobines posée, objets exclus compris
 
 Document 126. Posée au repos, sans redémarrage. Point de reprise : à la prochaine impression,

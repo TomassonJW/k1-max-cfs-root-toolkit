@@ -15,7 +15,7 @@ import { comingShare, currentSlots, forecast, excludedNote, forecastNotes, plann
 import { colourName, figure, gramsLabel, isLight, normaliseHex, shortName, spoolSlots } from "./logic.js";
 import {
   DIAMETER, NAME_LIMIT, NOTES_LIMIT, OUTCOME_LABELS, SCOPES, SPOOL_MATERIALS, WRITE_RESULTS,
-  candidateSpools, colourKey, emptySpoolLine, emptySpoolName, ficheLine, ficheName, filterStock, gaugeOf,
+  candidateSpools, colourKey, countingText, emptySpoolLine, emptySpoolName, ficheLine, ficheName, filterStock, gaugeOf,
   gramsOfMm, gramsPerMetre, idLabel, impactText, journalText, journalTone, liveUse, materialRecord,
   materialTypes, materialsOfType, nearlyEmpty, parseNumber, placeableSpools, planText,
   remainingFields, remainingFrom, remainingText, searchTares, slotStatus, spoolNow, stockFacets,
@@ -932,7 +932,7 @@ export function mountManager(root, options) {
     const live = liveCount();
     const job = Boolean(live && live.period && live.period.kind === "job");
     const count = pane(job ? "Cette impression" : "Décompte", null, h("div", { class: "spools-live", ref: "live" }),
-      status.counting_verified ? null : note("Décompte pas encore vérifié par une pesée : pèse une bobine après une impression pour le confirmer.", "faint"));
+      note(countingText(status), "faint"));
     return [
       attention.length ? pane("À voir", attention.length, h("ul", { class: "spools-attention" }, attention.map((text) => h("li", null, text)))) : null,
       unassigned.length ? segmentsPane(unassigned) : null,

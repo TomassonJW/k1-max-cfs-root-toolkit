@@ -409,7 +409,7 @@ export function startNotes(model, info, foreseen) {
   const notes = first.concat(foreseen || []);
   const unknown = unidentifiedSlots(model, info);
   if (unknown.length) notes.push({ slot: "", level: "warn", text: unidentifiedNote(unknown) });
-  if (countingUnverified(info)) notes.push({ slot: "", level: "faint", text: "décompte non encore vérifié par pesée" });
+  if (countingUnverified(info)) notes.push({ slot: "", level: "faint", text: "décompte pas encore vérifié" });
   return notes;
 }
 
