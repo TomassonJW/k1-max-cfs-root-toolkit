@@ -74,7 +74,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/spools.js",
       "before_sha256": null,
       "installed_sha256": "60711eada60f472d2e18d8b20342d193ffcbeaae1e0c475eace77b8d1f0725cc",
-      "sha256": "e698b1496e18196036b8f95608de0d72953d9a58dc671042cc3421cc5ec5811e",
+      "sha256": "6915c36b4136710e4bdc2799da0d9985f17beab20ef955bccc1aeadcb49dcd61",
       "mode": "0644"
     },
     {

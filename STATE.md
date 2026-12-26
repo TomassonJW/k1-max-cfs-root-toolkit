@@ -1,5 +1,12 @@
 # STATE
 
+## 26 décembre, 16:16 - prévision des bobines posée, objets exclus compris
+
+Posée au repos à 16:11, sans redémarrage. Première impression suivie : 25 g de trop, à cause
+d'un objet exclu en cours de route ; le compteur de bobine, lui, était juste. La prévision
+suit maintenant l'avancement dans le fichier, correctif posé à 16:16. Jauge à trois zones pas
+encore vue sur une vraie impression. Document 126.
+
 ## 26 décembre, 14:45 - prévision des bobines construite, pas encore posée
 
 Demande de Thomas : voir ce que l'impression va encore prendre sur chaque bobine, le
