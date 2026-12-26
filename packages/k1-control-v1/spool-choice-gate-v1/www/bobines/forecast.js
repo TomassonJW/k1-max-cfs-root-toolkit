@@ -76,6 +76,33 @@ function sharedOut(filaments, assignments, started, slots, fiches, live) {
   return done;
 }
 
+// How far the printer is in the file, null when it does not say. filament_used
+// is in the file's own millimetres: it leaves the flow setting out, and it goes
+// on through the objects taken off the print, which the extruder never pushes.
+export function progressOf(status) {
+  const seen = status || {}, pushed = Number(seen.print_stats && seen.print_stats.filament_used);
+  if (!(pushed > 0)) return null;
+  const flow = Number(seen.gcode_move && seen.gcode_move.extrude_factor);
+  const gone = seen.exclude_object && seen.exclude_object.excluded_objects;
+  return { pushed_mm: pushed, flow: flow > 0 ? flow : 1, excluded: Array.isArray(gone) ? gone.length : 0 };
+}
+
+// What of each filament's plan is still ahead, as a share of it. The count per
+// spool says it, unless objects were taken off or the flow was changed: then
+// what was pushed is no longer what the file has gone through. A lone filament
+// always follows the file; several share the file's advance between them.
+function sharesAhead(filaments, done, progress) {
+  const plan = filaments.map((entry) => Number(entry.item && entry.item.mm));
+  const shares = plan.map((mm, at) => (mm > 0 ? Math.max(0, 1 - done[filaments[at].logical].mm / mm) : null));
+  if (!progress || shares.includes(null)) return shares;
+  const total = plan.reduce((sum, mm) => sum + mm, 0);
+  const ahead = Math.max(0, total - progress.pushed_mm);
+  if (plan.length === 1) return [ahead / total * progress.flow];
+  if (!progress.excluded && progress.flow === 1) return shares;
+  const counted = plan.reduce((sum, mm, at) => sum + mm * shares[at], 0);
+  return shares.map((share) => (counted > 0 ? Math.min(1, share * ahead / counted) * progress.flow : 0));
+}
+
 // filaments   plannedFilaments(), or the start window's own list
 // assignments {logical: slot} now, `started` the same at the launch
 // slots       spoolSlots(status).slots
@@ -83,19 +110,20 @@ function sharedOut(filaments, assignments, started, slots, fiches, live) {
 // fiches      {spool id: fiche}
 // live        the running count, null before a start
 // refill      true, false, or null when the printer does not say
-export function forecast({ filaments, assignments, started, slots, left, fiches, live, refill }) {
+// progress    progressOf(status), null before a start
+export function forecast({ filaments, assignments, started, slots, left, fiches, live, refill, progress }) {
   const done = sharedOut(filaments, assignments, started, slots, fiches || {}, live);
+  const ahead = sharesAhead(filaments, done, progress);
   const stock = {};
   const out = { filaments: [], spools: {}, slots: {}, total_g: 0, done_g: 0, coming_g: 0, missing_g: 0, complete: true };
 
-  const rows = filaments.map((entry) => {
+  const rows = filaments.map((entry, at) => {
     const slot = assignments[entry.logical] || "";
     const known = slots[slot] || null;
     const need = plannedGrams(entry.item, known ? known.fiche : null);
-    const mm = Number(entry.item && entry.item.mm);
     const spent = done[entry.logical];
     let coming = null;
-    if (need != null) coming = mm > 0 ? need * Math.max(0, 1 - spent.mm / mm) : Math.max(0, need - spent.g);
+    if (need != null) coming = ahead[at] != null ? need * ahead[at] : Math.max(0, need - spent.g);
     if (coming != null && coming < SMALL_G) coming = 0;
     return { logical: entry.logical, index: entry.index, slot, need_g: need, done_g: spent.g, coming_g: coming,
       takes: [], relays: [], missing_g: 0, open: coming || 0 };
@@ -193,6 +221,15 @@ export function refillOf(box) {
   if (value === true || Number(value) === 1) return true;
   if (value === false || (value != null && value !== "" && Number(value) === 0)) return false;
   return null;
+}
+
+// Said once objects were taken off: the slicer gives no figure per object, so
+// the plan still counts them, and those not reached yet are still ahead.
+export function excludedNote(progress) {
+  const count = progress ? progress.excluded : 0;
+  if (!count) return "";
+  return (count > 1 ? count + " objets exclus" : "1 objet exclu")
+    + " : « Prévu » " + (count > 1 ? "les" : "le") + " compte encore, « encore » est un maximum";
 }
 
 // The three figures of the whole print.

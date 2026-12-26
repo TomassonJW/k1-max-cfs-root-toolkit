@@ -945,6 +945,19 @@ for (const [why, refill, paired] of [["no pair", 1, false], ["the refill switche
   });
 }
 
+test("an object taken off the print: the file's advance says what is left, and the window warns", async (t) => {
+  // The file is 70 m in, 10 of them skipped: 30 m to come, not the 40 the count alone would give.
+  const status = printingStatus(800);
+  status.counter.live.spools[0].mm = 60000;
+  const asked = printStatus({ print_stats: { filename: "cube.gcode", state: "printing", filament_used: 70000 },
+    gcode_move: { extrude_factor: 1 }, exclude_object: { excluded_objects: ["LID"] } });
+  const ui = await opened(t, { status, routes: { [PRINT_ROUTE]: asked, "GET planned": plannedItems({ mm: 100000, g: 298.25 }) } });
+  await flush();
+  assert.match(ui.node("live").textContent, /Prévu ~298 g · consommé ~179 g · encore ~89 g/);
+  assert.match(ui.node("live").textContent, /1 objet exclu : « Prévu » le compte encore, « encore » est un maximum\./);
+  ui.quiet();
+});
+
 test("a file without figures foresees nothing, and says so", async (t) => {
   const mute = await opened(t, { status: printingStatus(800), routes: { [PRINT_ROUTE]: printStatus(), "GET planned": plannedItems() } });
   await flush();

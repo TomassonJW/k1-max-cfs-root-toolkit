@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comingShare, currentSlots, forecast, forecastNotes, plannedFilaments, refillOf, relaysOf, totalsText }
+import { comingShare, currentSlots, forecast, excludedNote, forecastNotes, plannedFilaments, progressOf, refillOf, relaysOf, totalsText }
   from "./www/bobines/forecast.js";
 
 const near = (got, want, slack = 0.2) => assert.ok(Math.abs(got - want) <= slack, got + " != " + want);
@@ -151,4 +151,45 @@ test("fichier sans prévision, relais publié, part de jauge", () => {
   assert.equal(comingShare(spool, { g: 79.9, exhausted: true }, 8), 8);
   assert.equal(comingShare(spool, null, 60), 0);
   assert.equal(comingShare({}, { g: 5 }, 60), 0);
+});
+
+test("objet exclu : ce qui reste suit l'avancement dans le fichier, pas l'extrudeur", () => {
+  // The real print of 26 December 2026: 61.5 m planned, one object taken off at
+  // the start. Replayed from the file, 14.7 m were left at that point, not 22.8.
+  const filaments = plannedFilaments([{ mm: 61494.86, g: 184.89 }]);
+  const seen = { print_stats: { filament_used: 46775 }, gcode_move: { extrude_factor: 1 }, exclude_object: { excluded_objects: ["lid"] } };
+  const live = { spools: [{ slot: "T1A", spool: "a", mm: 38714.1 }] };
+  const got = run({ filaments, slots: { T1A: slot("a") }, left: { a: 341 }, live, progress: progressOf(seen) });
+  near(got.coming_g, 14.72 * 3, 0.5);
+  near(got.spools.a.end_g, 341 - 44.2, 0.5);
+  near(run({ filaments, slots: { T1A: slot("a") }, left: { a: 341 }, live }).coming_g, 22.78 * 3, 0.5);
+  assert.equal(excludedNote(progressOf(seen)), "1 objet exclu : « Prévu » le compte encore, « encore » est un maximum");
+});
+
+test("débit modifié : le reste du fichier, au débit actuel", () => {
+  const progress = progressOf({ print_stats: { filament_used: 20000 }, gcode_move: { extrude_factor: 0.9 } });
+  const got = run({ slots: { T1A: slot("a") }, left: { a: 300 }, live: { spools: [{ slot: "T1A", spool: "a", mm: 18000 }] }, progress });
+  near(got.coming_g, 54);
+  assert.equal(excludedNote(progress), "");
+});
+
+test("multicolore avec un objet exclu : l'avancement est partagé, un filament fini le reste", () => {
+  const input = { filaments: planned(60, 90, 30), assignments: { T1A: "T1A", T1B: "T1B", T1C: "T1C" },
+    slots: { T1A: slot("a"), T1B: slot("b", black), T1C: slot("c") }, left: { a: 500, b: 500, c: 500 },
+    live: { spools: [{ slot: "T1A", spool: "a", mm: 10000 }, { slot: "T1B", spool: "b", mm: 10000 }, { slot: "T1C", spool: "c", mm: 10000 }] } };
+  const plain = { pushed_mm: 45000, flow: 1, excluded: 0 };
+  near(run({ ...input, progress: plain }).coming_g, 90);
+  const got = run({ ...input, progress: { ...plain, excluded: 1 } });
+  near(got.coming_g, 45);
+  near(got.spools.a.g, 15);
+  near(got.spools.b.g, 30);
+  assert.equal(got.spools.c.g, 0);
+});
+
+test("avancement inconnu ou dépassé", () => {
+  assert.equal(progressOf({}), null);
+  assert.equal(progressOf({ print_stats: { filament_used: 0 } }), null);
+  assert.deepEqual(progressOf({ print_stats: { filament_used: 5 } }), { pushed_mm: 5, flow: 1, excluded: 0 });
+  assert.equal(excludedNote(null), "");
+  assert.equal(run({ slots: { T1A: slot("a") }, left: { a: 300 }, progress: { pushed_mm: 99999, flow: 1, excluded: 0 } }).coming_g, 0);
 });

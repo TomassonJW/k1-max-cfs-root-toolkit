@@ -11,7 +11,7 @@
 // back as one action the K1 checks again. Nothing is written to the CFS
 // during a print, even paused: the K1 keeps the write for the end.
 
-import { comingShare, currentSlots, forecast, forecastNotes, plannedFilaments, refillOf, totalsText } from "./forecast.js";
+import { comingShare, currentSlots, forecast, excludedNote, forecastNotes, plannedFilaments, progressOf, refillOf, totalsText } from "./forecast.js";
 import { colourName, figure, gramsLabel, isLight, normaliseHex, shortName, spoolSlots } from "./logic.js";
 import {
   DIAMETER, NAME_LIMIT, NOTES_LIMIT, OUTCOME_LABELS, SCOPES, SPOOL_MATERIALS, WRITE_RESULTS,
@@ -23,7 +23,7 @@ import {
 } from "./spools-logic.js";
 
 const API = "/machine/k1_control/spools/";
-const PRINT = "/printer/objects/query?kctrl_print_gate=table,confirmed_name,confirmed_map&print_stats=filename,state&box=auto_refill";
+const PRINT = "/printer/objects/query?kctrl_print_gate=table,confirmed_name,confirmed_map&print_stats=filename,state,filament_used&gcode_move=extrude_factor&exclude_object=excluded_objects&box=auto_refill";
 const TARES = new URL("./tares.json", import.meta.url).href;
 const TICK_MS = 1000, OPEN_MS = 5000, CLOSED_MS = 30000, JOURNAL_MS = 30000, JOURNAL_LIMIT = 200, MATERIALS_RETRY_MS = 30000, PLANNED_RETRY_MS = 30000;
 const TIMEOUTS = { status: 8000, materials: 8000, journal: 8000, action: 15000, write: 65000, export: 20000, import: 20000, tares: 15000 };
@@ -439,7 +439,7 @@ export function mountManager(root, options) {
       const file = String(stats.filename || job.file || "");
       const bare = (name) => String(name || "").replace(/^\//, "");
       app.print = { file, running: ["printing", "paused"].includes(stats.state), table: gate.table || {},
-        started: bare(gate.confirmed_name) === bare(file) ? gate.confirmed_map || {} : {}, refill: refillOf(status.box) };
+        started: bare(gate.confirmed_name) === bare(file) ? gate.confirmed_map || {} : {}, refill: refillOf(status.box), progress: progressOf(status) };
       const key = String(job.id) + "|" + file;
       const kept = app.planned && app.planned.key === key ? app.planned : null;
       if (file && !(kept && (!kept.error || clock() - kept.at < PLANNED_RETRY_MS))) {
@@ -469,7 +469,7 @@ export function mountManager(root, options) {
         fiches[spool.id] = ficheOf(spool.filament);
       }
       result = forecast({ filaments, assignments: currentSlots(filaments, app.print.table, live.route), started: app.print.started,
-        slots: spoolSlots(app.status).slots, left, fiches, live, refill: app.print.refill });
+        slots: spoolSlots(app.status).slots, left, fiches, live, refill: app.print.refill, progress: app.print.progress });
     }
     app.outlook = { status: app.status, print: app.print, planned: app.planned, result };
     return result;
@@ -1065,6 +1065,7 @@ export function mountManager(root, options) {
     return [
       h("p", { class: "spools-totals" }, totalsText(result)),
       ...forecastNotes(result, app.print.refill).map((item) => note(item.text + ".", item.level === "short" ? "warn" : item.level === "relay" ? "coming" : "")),
+      excludedNote(app.print.progress) ? note(excludedNote(app.print.progress) + ".", "faint") : null,
       result.complete ? null : note("Prévision partielle : la consommation d'un filament du fichier n'est pas connue.", "faint"),
       h("p", { class: "spools-legend" }, key("is-left", "restera à la fin"), key("is-coming", "encore à prendre"), key("is-used", "consommé")),
     ];
