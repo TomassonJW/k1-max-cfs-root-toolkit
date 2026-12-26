@@ -42,6 +42,9 @@ BASES = ("neuve", "estimation", "pesee")
 TARE_SOURCES = ("spoolmandb", "pesee", "manuel")
 SPOOL_MATERIALS = ("plastique", "carton", "métal", "inconnue")
 DIAMETER = 1.75
+END_MARGIN = 0.10  # share of the nominal net within which a spool may be at its end
+REFERENCE_EXCESS = 0.15  # counted above the nominal net: beyond, the count was wrong
+REFERENCE_MIN = 3  # finished spools of one filament before they correct the count
 PRINTS_KEPT = 20
 UNASSIGNED_KEPT = 50
 CANDIDATES_SHOWN = 8
@@ -508,6 +511,40 @@ def basis_net(library: Dict[str, Any], spool: Dict[str, Any]) -> Optional[float]
     return basis["value_g"] - empty["tare_g"]
 
 
+def nearly_counted_out(library: Dict[str, Any], spool: Dict[str, Any]) -> bool:
+    """True when the count says the spool was about to end."""
+    net = basis_net(library, spool)
+    return net is not None and net - spool["counted_g"] <= END_MARGIN * spool["initial_net_g"]
+
+
+def count_reference(library: Dict[str, Any], filament: str) -> Dict[str, Any]:
+    """What the finished spools of a filament say of the count: {spools, factor}.
+
+    A spool put on full and used to its end was counted for its nominal net
+    times the factor. The median keeps one odd spool from moving it, and below
+    REFERENCE_MIN spools the factor stays 1. A spool archived before its end,
+    or counted far from its nominal net, says nothing.
+    """
+    ratios = []
+    for spool in library["spools"].values():
+        if spool["filament"] != filament or spool["state"] != "terminee" or spool["basis"]["kind"] != "neuve":
+            continue
+        ratio = spool["counted_g"] / spool["initial_net_g"] if spool["initial_net_g"] > 0 else 0.0
+        if 1 - END_MARGIN <= ratio <= 1 + REFERENCE_EXCESS:
+            ratios.append(ratio)
+    ratios.sort()
+    middle = len(ratios) // 2
+    factor = 1.0
+    if len(ratios) >= REFERENCE_MIN:
+        factor = ratios[middle] if len(ratios) % 2 else (ratios[middle - 1] + ratios[middle]) / 2
+    return {"spools": len(ratios), "factor": round_half_away(factor, 4)}
+
+
+def used_net(library: Dict[str, Any], spool: Dict[str, Any]) -> float:
+    """The grams counted on a spool, brought to the scale of the finished ones."""
+    return spool["counted_g"] / count_reference(library, spool["filament"])["factor"]
+
+
 def remaining_of(library: Dict[str, Any], spool: Dict[str, Any]) -> Dict[str, Any]:
     """What is left on a spool: the basis net minus what was counted since."""
     fiche = library["filaments"][spool["filament"]]
@@ -515,7 +552,9 @@ def remaining_of(library: Dict[str, Any], spool: Dict[str, Any]) -> Dict[str, An
     net = basis_net(library, spool)
     if net is None:
         return {"net_g": None, "exhausted": False, "shown": None, "gross_g": None}
-    left = net - spool["counted_g"]
+    left = net - used_net(library, spool)
+    if spool["state"] == "terminee" and nearly_counted_out(library, spool):
+        left = 0.0  # used to its end: the few grams of the count are not on it
     exhausted = left < 0
     left = max(0.0, left)
     empty = library["empty_spools"].get(spool["empty_spool"])
@@ -528,9 +567,15 @@ def remaining_of(library: Dict[str, Any], spool: Dict[str, Any]) -> Dict[str, An
 
 
 def counting_verified(library: Dict[str, Any]) -> bool:
-    """True once a weighing has checked a counted consumption."""
-    return any(spool.get("last_gap") and spool["last_gap"].get("counted_g", 0) > 0
+    """True once a weighing or enough finished spools have checked the count."""
+    return finished_checked(library) > 0 or any(spool.get("last_gap") and spool["last_gap"].get("counted_g", 0) > 0
                for spool in library["spools"].values())
+
+
+def finished_checked(library: Dict[str, Any]) -> int:
+    """How many finished spools the correction of the count rests on."""
+    counts = [count_reference(library, filament)["spools"] for filament in library["filaments"]]
+    return sum(count for count in counts if count >= REFERENCE_MIN)
 
 
 def spool_view(library: Dict[str, Any], spool: Dict[str, Any]) -> Dict[str, Any]:
@@ -1193,13 +1238,14 @@ def _set_remaining(library, params, context):
     value = _number(params, "value_g", 0, 15000)
     before = basis_net(library, spool)
     counted = spool["counted_g"]
+    used = used_net(library, spool)
     previous = spool["basis"]["kind"]
     spool["basis"] = _basis(library, spool, kind, value, context.now)
     net = basis_net(library, spool)
     fields = {"spool": spool["id"], "basis": kind, "net_g": net, "counted_g": counted,
               "previous": previous}
     if kind == "pesee" and before is not None:
-        gap = round_half_away(net - (before - counted), 2)
+        gap = round_half_away(net - (before - used), 2)
         spool["last_gap"] = {"g": gap, "counted_g": counted, "previous": previous, "on": context.now}
         fields["gap_g"] = gap
     spool["counted_g"] = 0.0
@@ -1483,6 +1529,27 @@ def _observe(library, params, context):
     return events, {"events": len(events)}
 
 
+def _run_out(library, params, context):
+    """A spool the CFS emptied during a print, then left for another: finished.
+
+    The component saw the slot empty at the change. The count must agree: a
+    spool counted far from its end is left as it is, nothing is guessed.
+    """
+    _only(params, ("id", "slot"))
+    spool = _record(library, "spools", params)
+    slot = _slot(params)
+    if spool["state"] in ARCHIVED or not nearly_counted_out(library, spool):
+        return [], {"id": spool["id"], "finished": False}
+    events = []
+    if spool["state"] == "cfs":
+        events.extend(_unlink(library, spool, spool["slot"], context, "bobine finie"))
+    spool["state"] = "terminee"
+    spool["updated"] = context.now
+    events.append(_event("etat", spool=spool["id"], state="terminee", slot=slot,
+                         detail="finie pendant l'impression, %s g comptés" % _figure(spool["counted_g"])))
+    return events, {"id": spool["id"], "finished": True}
+
+
 def _queue_cfs(library, params, context):
     _only(params, ("slot", "spool", "material", "colour"))
     slot = _slot(params)
@@ -1617,6 +1684,7 @@ ACTIONS = {
     "dismiss_segment": (_dismiss_segment, False),
     "settings": (_settings, False),
     "observe": (_observe, True),
+    "run_out": (_run_out, True),
     "queue_cfs": (_queue_cfs, True),
     "write_result": (_write_result, True),
     "print_end": (_print_end, True),

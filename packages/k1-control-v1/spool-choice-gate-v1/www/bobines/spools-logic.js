@@ -280,6 +280,14 @@ export function emptySpoolLine(record) {
   ].filter(Boolean).join(" · ");
 }
 
+// What the count rests on: spools used to their end first, a weighing else.
+export function countingText(status) {
+  const finished = Number(status.finished_checked) || 0;
+  if (finished > 0) return "Décompte vérifié sur " + finished + " bobines finies.";
+  if (status.counting_verified) return "Décompte vérifié par une pesée.";
+  return "Décompte pas encore vérifié : il le sera tout seul, après trois bobines finies du même filament.";
+}
+
 // What is left, in the start window's words: "~470 g · 47 % · 158 m".
 export function remainingText(remaining) {
   if (!remaining || remaining.net_g == null) return "reste inconnu";

@@ -1034,6 +1034,43 @@ def test_a_bad_list_is_refused(name, ids):
         run(with_spools(), name, {"ids": ids})
 
 
+def finished(*counts):
+    """F001 spools used to these counts and archived, then one in use: the last."""
+    library = with_spools()
+    first = library["spools"]["B001"]
+    library["spools"] = {}
+    for index, count in enumerate(counts + (0.0,)):
+        ident = "B%03d" % (index + 1)
+        library["spools"][ident] = dict(copy.deepcopy(first), id=ident, counted_g=count,
+                                        state="terminee", slot="")
+    library["spools"][ident]["state"] = "stock"
+    return library, library["spools"][ident]
+
+
+def test_finished_spools_correct_the_count_by_their_median():
+    library, spool = finished(1021.23, 1091.27, 1038.6, 1018.95, 1018.39, 1009.13, 1022.22)
+    assert model.count_reference(library, "F001") == {"spools": 7, "factor": 1.0212}
+    assert model.finished_checked(library) == 7 and model.counting_verified(library)
+    assert model.remaining_of(library, spool)["net_g"] == 1000  # a full spool stays full
+    spool["counted_g"] = 702.33
+    assert model.remaining_of(library, spool)["net_g"] == pytest.approx(312.25, abs=0.01)
+    spool["counted_g"] = 1010.0
+    assert model.remaining_of(library, spool)["net_g"] > 0  # not "épuisée" before its end
+    assert model.remaining_of(library, library["spools"]["B006"])["net_g"] == 0
+
+
+def test_too_few_or_doubtful_finished_spools_correct_nothing():
+    for counts in ((1091.0, 1091.0), (500.0, 400.0, 300.0), (1300.0, 1400.0, 1500.0)):
+        library, spool = finished(*counts)
+        spool["counted_g"] = 100.0
+        assert model.remaining_of(library, spool)["net_g"] == 900
+        assert model.finished_checked(library) == 0 and not model.counting_verified(library)
+    library, spool = finished(1050.0, 1050.0, 1050.0)
+    for other in library["spools"].values():
+        other["basis"] = dict(other["basis"], kind="estimation", value_g=1000)
+    assert model.count_reference(library, "F001") == {"spools": 0, "factor": 1.0}
+
+
 if __name__ == "__main__":
     with open(str(VECTORS), "w", encoding="utf-8", newline="\n") as stream:
         json.dump(vectors(), stream, ensure_ascii=False, sort_keys=True, indent=1)

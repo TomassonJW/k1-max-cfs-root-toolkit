@@ -18,7 +18,7 @@
       "destination": "/usr/data/k1-control-v1/current/moonraker/moonraker/moonraker/components/kctrl_spools_model.py",
       "before_sha256": null,
       "installed_sha256": "202503bc2210ba797fa2205300d52d940508c763f4843b673704cab64526a001",
-      "sha256": "8b0c13f9eb582e608408ca90efb32776740f2d254586b6e1786a7d4326e7ff46",
+      "sha256": "6ed06095e364c033d907cff00ff91fe3b114b8c748b53742d900cfaa0d139b5f",
       "mode": "0644"
     },
     {
@@ -34,7 +34,7 @@
       "destination": "/usr/data/k1-control-v1/current/moonraker/moonraker/moonraker/components/kctrl_spools.py",
       "before_sha256": null,
       "installed_sha256": "45c0d8af7015a62fbfd49ac4ec57f735af20433151cdc5fd785e750ad9530f3f",
-      "sha256": "bf0132d41429ddd2d0aa2fd9d4cd90b5cb20685f467d0128c4e61bf2e90b8931",
+      "sha256": "edde23aafc5d1b57cb72aba42d562faeb271130f7e18cee73eeb94edbcf95cb2",
       "mode": "0644"
     },
     {
@@ -58,7 +58,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/logic.js",
       "before_sha256": "927de5ad17e04f69fd5e7f6a49e9a3b5d2bef152666d4bde9034be4d618ed4a8",
       "installed_sha256": "3f7513c8bf6eecea1452519438c862b8d901784718c7e1bf07b4519fa2ae8ab8",
-      "sha256": "69d672c4a75cb2947adefd9ba9dc51a6740dd99ec034aa336dc90702170d3b09",
+      "sha256": "248b1157a1b950cef7fed8597fbdcb2edf8cb50311559cc30b881c308ada9751",
       "mode": "0644"
     },
     {
@@ -74,7 +74,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/spools.js",
       "before_sha256": null,
       "installed_sha256": "60711eada60f472d2e18d8b20342d193ffcbeaae1e0c475eace77b8d1f0725cc",
-      "sha256": "6915c36b4136710e4bdc2799da0d9985f17beab20ef955bccc1aeadcb49dcd61",
+      "sha256": "5cc2771caf1aa0e230c8684213f053c0f41a8ad826613406359d5d4fa60505ff",
       "mode": "0644"
     },
     {
@@ -82,7 +82,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/spools-logic.js",
       "before_sha256": null,
       "installed_sha256": "4506ce153cee24b4a8f28cf3b7f2e3fcf831856313c7cb2b94c11630614cbbb8",
-      "sha256": "5025d90fe211bf6336534c2cf18d16230005c355f0398b3674a51a88ee0495db",
+      "sha256": "621fd7ac40a1d0db16a0f548b7af9899d38e467e3f6a18af92697264159f2471",
       "mode": "0644"
     },
     {

@@ -939,3 +939,77 @@ def test_the_start_window_reads_a_file_s_planned_use_once_until_it_changes(make,
     rig.refused("planned", {}, 400, "fichier attendu")
     rig.refused("planned", {"file": "  "}, 400, "fichier attendu")
     assert len(reads) == 3 and rig.apis.gcodes == []
+
+
+def two_reds(counted):
+    """B001 in T1A already counted, B002 the same filament in T1B."""
+    work = library(*BASE, ("create_spool", {"filament": "F001", "empty_spool": "V001"}),
+                   ("put_in_cfs", {"id": "B002", "slot": "T1B"}))
+    work["spools"]["B001"]["counted_g"] = counted
+    return work
+
+
+def relay(rig, before, after, seconds=5):
+    """The route goes T1A -> none -> T1B; `before` and `after` are the slots around it."""
+    rig.push({"box": {"T1": unit(1, before, "A")}}, 5)
+    rig.push(at(1000), 5)
+    rig.push({"box": {"T1": unit(1, before)}}, 5)
+    rig.push({"box": {"T1": unit(1, before, "B")}}, 5)
+    rig.push({"box": {"T1": unit(1, after, "B")}}, seconds)
+    rig.push(at(2000), 5)
+
+
+def started(make, counted):
+    return make(status=printing_status(slots={"T1A": RED, "T1B": RED}, engaged="T1A"),
+                saved=two_reds(counted))
+
+
+def ended(rig):
+    rig.push(ENDED, 5)
+    for _ in range(4):
+        rig.tick(30)
+
+
+@pytest.mark.parametrize("before, after", [
+    ({"B": RED}, {"B": RED}),  # empty before the change, as the CFS shows it
+    ({"A": RED, "B": RED}, {"B": RED}),  # or just after
+])
+def test_a_spool_that_runs_out_in_a_print_is_finished_at_its_end(make, before, after):
+    rig = started(make, 950.0)
+    relay(rig, before, after)
+    assert spool_of(rig.public(), "B001")["state"] == "cfs"  # nothing rewritten during the print
+    ended(rig)
+    spool = spool_of(rig.public(), "B001")
+    assert spool["state"] == "terminee" and spool["slot"] == ""
+    assert spool["counted_g"] > 950  # its last grams are counted first
+    assert spool_of(rig.public(), "B002")["state"] == "cfs"
+    assert [e["detail"].startswith("finie pendant") for e in rig.journal("etat") if e["spool"] == "B001"] == [True]
+
+
+def test_a_spool_replaced_before_the_end_of_the_print_is_finished_too(make):
+    rig = started(make, 950.0)
+    relay(rig, {"B": RED}, {"B": RED})
+    rig.push({"box": {"T1": unit(1, {"A": RED, "B": RED}, "B")}}, 300)
+    ended(rig)
+    assert spool_of(rig.public(), "B001")["state"] == "terminee"
+    assert rig.view("T1A")["spool"] == ""  # the new one is not taken for it
+
+
+@pytest.mark.parametrize("counted, before, after, seconds", [
+    (950.0, {"A": RED, "B": RED}, {"A": RED, "B": RED}, 5),  # a colour change
+    (400.0, {"B": RED}, {"B": RED}, 5),  # counted far from its end
+    (950.0, {"A": RED, "B": RED}, {"B": RED}, 600),  # taken out long after
+])
+def test_a_spool_not_proved_empty_is_never_finished(make, counted, before, after, seconds):
+    rig = started(make, counted)
+    relay(rig, before, after, seconds)
+    ended(rig)
+    assert spool_of(rig.public(), "B001")["state"] != "terminee"
+
+
+def test_a_slot_printed_again_is_not_taken_for_an_empty_one(make):
+    rig = started(make, 950.0)
+    relay(rig, {"B": RED}, {"B": RED})
+    rig.push({"box": {"T1": unit(1, {"A": RED, "B": RED}, "A")}}, 60)
+    ended(rig)
+    assert spool_of(rig.public(), "B001")["state"] == "cfs"
