@@ -1,5 +1,12 @@
 # STATE
 
+## 26 décembre, 16:32 - le décompte apprend des bobines finies, posé
+
+Plus de pesée demandée : la médiane des bobines finies d'un filament corrige le reste des
+autres (7 bobines, environ 2 % de trop compté), et une bobine vidée puis relayée pendant une
+impression passe seule en « Terminée ». Posé au repos, seul le Moonraker de K1 Control a
+redémarré, Klipper prêt. Reste à voir une vraie bobine finir seule. Document 127.
+
 ## 26 décembre, 16:16 - prévision des bobines posée, objets exclus compris
 
 Posée au repos à 16:11, sans redémarrage. Première impression suivie : 25 g de trop, à cause
