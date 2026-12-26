@@ -1,5 +1,15 @@
 # HANDOFF — index de reprise
 
+## 26 décembre, 14:45 - prévision des bobines construite, pose en attente du repos
+
+Document 126. Rien n'est posé : une impression tournait. Point de reprise :
+1. K1 au repos, revérifié : copier les cinq fichiers puis lancer
+   `packages/k1-control-v1/spool-manager-install-v1/pose-prevision-bobines.sh` ; aucun
+   redémarrage ; recharger Mainsail ;
+2. à l'impression suivante, ouvrir Bobines : jauge à trois zones et bilan « Prévu,
+   consommé, encore » ; comparer la prévision au décompte de fin.
+Les points du 20 décembre ci-dessous restent valables.
+
 ## 20 décembre, 10:32 - `interrupteurs-en-chaine-v1` posé, machine prête
 
 Document 125, ADR-092. Les trois interrupteurs sont allumés, aucun Z gardé : le premier

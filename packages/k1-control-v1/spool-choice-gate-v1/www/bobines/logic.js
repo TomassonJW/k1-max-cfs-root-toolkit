@@ -85,6 +85,12 @@ export function textOn(hex) {
 
 // End status is published by the gate in the SAME query as print_stats.
 // null/absent = legacy installation; malformed/present = observation lost.
+// "blocked" follows the gate exactly (resilience-v1, ADR-080): a start is
+// refused while the end runs, cannot be read, or left heaters unconfirmed.
+// An end that failed and is over only leaves a notice: the next start
+// proves filament, route and geometry again.
+const END_PHASES = ["idle", "waiting", "heating", "cutting", "rewinding", "finalizing",
+  "complete", "failed", "shutdown"];
 export function endState(value) {
   const result = (kind, title, hint, blocked = true) => ({ kind, title, hint, blocked });
   if (value == null) return result("legacy", "", "", false);
@@ -93,12 +99,16 @@ export function endState(value) {
   }
   if (value.thermal_failure) return result("failed", "Fin incomplète",
     "L'arrêt des chauffes n'est pas confirmé. Vérifiez immédiatement l'imprimante.");
-  if (value.failure || ["failed", "shutdown"].includes(value.phase)) {
-    return result("failed", "Fin incomplète",
-      "La fin s'est arrêtée. Vérifiez le filament et la buse avant toute nouvelle impression. Aucun nouvel essai automatique.");
-  }
-  if (value.enabled !== true || typeof value.pending !== "boolean") {
+  if (value.enabled !== true || typeof value.pending !== "boolean" || !END_PHASES.includes(value.phase)) {
     return result("unknown", "Fin non vérifiée", "L'état de fin est indisponible. Attendez son rétablissement.");
+  }
+  if (value.phase === "shutdown") return result("failed", "Fin incomplète",
+    "Klipper s'est arrêté pendant la fin. Éteignez puis rallumez l'imprimante.");
+  if (value.pending && value.phase === "failed") return result("failed", "Fin incomplète",
+    "La fin s'est arrêtée. La machine termine sa dernière action.");
+  if (!value.pending && (value.phase === "failed" || value.failure)) {
+    return result("failed", "Fin incomplète",
+      "Le filament est peut-être resté en tête. Le prochain départ le revérifie.", false);
   }
   const phases = {
     waiting: "Le fichier est fini. La machine prépare la fin.",
@@ -169,7 +179,9 @@ export const LAUNCHED_MS = 4000;
 // very file aside (a pill stays), "launched" for a moment after the launch
 // the window itself sent, "hidden" otherwise so Mainsail keeps its own
 // screens for everything else. A cancel, from here or from anywhere, and a
-// restart of Klipper both end in "hidden" on the next poll.
+// restart of Klipper both end in "hidden" on the next poll. An end that
+// failed and is over is said once: shown until put aside, then gone, since
+// nothing is blocked and nothing is left to bring back.
 export function overlayMode(state, model, now) {
   if (model && model.view === "ending") {
     return state.dismissedEndKey === model.endKey ? "minimised" : "ending";
@@ -179,6 +191,8 @@ export function overlayMode(state, model, now) {
     return key && key === state.dismissedKey ? "minimised" : "choice";
   }
   if (state.launchedAt && now - state.launchedAt < LAUNCHED_MS) return "launched";
+  if (model && model.view === "idle" && endNotice(model)
+      && state.dismissedEndKey !== model.endKey) return "ending";
   return "hidden";
 }
 
@@ -369,31 +383,6 @@ export function plannedGrams(item, fiche) {
 // Under this share above what the file plans, a spool is said to be tight.
 export const MARGIN = 0.1;
 
-// Spools that may not hold what the file plans for their filament. The
-// count is an estimate and the CFS purges are not in the file: a warning,
-// never a block.
-export function shortfalls(filaments, assignments, info, planned) {
-  const out = [];
-  if (!info || !planned || !Array.isArray(planned.items)) return out;
-  for (const entry of usedFilaments(filaments)) {
-    const slot = assignments[entry.logical];
-    const known = slot ? info.slots[slot] : null;
-    if (!known || !known.spool || !(known.status === "ok" || known.status === "en_attente_cfs")) continue;
-    const left = known.spool.remaining ? known.spool.remaining.net_g : null;
-    if (typeof left !== "number" || !Number.isFinite(left)) continue;
-    const need = plannedGrams(planned.items[entry.index], known.fiche);
-    if (need == null) continue;
-    if (left < need) {
-      out.push({ slot, level: "short",
-        text: slot + " : reste ~" + gramsLabel(left) + " g, le fichier en demande ~" + gramsLabel(need) + " g" });
-    } else if (left < need * (1 + MARGIN)) {
-      out.push({ slot, level: "tight",
-        text: slot + " : reste ~" + gramsLabel(left) + " g pour ~" + gramsLabel(need) + " g demandés, marge faible" });
-    }
-  }
-  return out;
-}
-
 // The count adds the file's figures and the CFS's motion; until a weighing
 // has checked it once, a remaining that rests on it says so.
 export function countingUnverified(info) {
@@ -403,10 +392,21 @@ export function countingUnverified(info) {
     && (Number(known.spool.counted_g) > 0 || Boolean(known.spool.remaining && known.spool.remaining.exhausted)));
 }
 
-// The notes over the launch button, most pressing first. None blocks.
-export function startNotes(model, assignments, info, planned) {
-  if (!info) return [];
-  const notes = shortfalls(model.filaments, assignments, info, planned);
+// What an end that failed leaves on screen once it is over: a notice, never
+// a lock. Null for every other end.
+export function endNotice(model) {
+  const end = model && model.end;
+  return end && end.kind === "failed" && !end.blocked ? end : null;
+}
+
+// The notes over the launch button, most pressing first, after what the
+// forecast says of the spools (forecast.js). None blocks.
+export function startNotes(model, info, foreseen) {
+  const first = endNotice(model)
+    ? [{ slot: "", level: "warn", text: "fin précédente incomplète : ce départ revérifie le filament en tête" }]
+    : [];
+  if (!info) return first;
+  const notes = first.concat(foreseen || []);
   const unknown = unidentifiedSlots(model, info);
   if (unknown.length) notes.push({ slot: "", level: "warn", text: unidentifiedNote(unknown) });
   if (countingUnverified(info)) notes.push({ slot: "", level: "faint", text: "décompte non encore vérifié par pesée" });

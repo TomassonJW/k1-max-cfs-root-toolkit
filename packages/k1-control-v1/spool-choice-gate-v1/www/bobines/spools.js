@@ -11,7 +11,8 @@
 // back as one action the K1 checks again. Nothing is written to the CFS
 // during a print, even paused: the K1 keeps the write for the end.
 
-import { colourName, figure, gramsLabel, isLight, normaliseHex, shortName } from "./logic.js";
+import { comingShare, currentSlots, forecast, forecastNotes, plannedFilaments, refillOf, totalsText } from "./forecast.js";
+import { colourName, figure, gramsLabel, isLight, normaliseHex, shortName, spoolSlots } from "./logic.js";
 import {
   DIAMETER, NAME_LIMIT, NOTES_LIMIT, OUTCOME_LABELS, SCOPES, SPOOL_MATERIALS, WRITE_RESULTS,
   candidateSpools, colourKey, emptySpoolLine, emptySpoolName, ficheLine, ficheName, filterStock, gaugeOf,
@@ -22,8 +23,9 @@ import {
 } from "./spools-logic.js";
 
 const API = "/machine/k1_control/spools/";
+const PRINT = "/printer/objects/query?kctrl_print_gate=table,confirmed_name,confirmed_map&print_stats=filename,state&box=auto_refill";
 const TARES = new URL("./tares.json", import.meta.url).href;
-const TICK_MS = 1000, OPEN_MS = 5000, CLOSED_MS = 30000, JOURNAL_MS = 30000, JOURNAL_LIMIT = 200, MATERIALS_RETRY_MS = 30000;
+const TICK_MS = 1000, OPEN_MS = 5000, CLOSED_MS = 30000, JOURNAL_MS = 30000, JOURNAL_LIMIT = 200, MATERIALS_RETRY_MS = 30000, PLANNED_RETRY_MS = 30000;
 const TIMEOUTS = { status: 8000, materials: 8000, journal: 8000, action: 15000, write: 65000, export: 20000, import: 20000, tares: 15000 };
 const UNSURE = [0, 502, 504];
 const CHANGED = /a changé entre-temps/;
@@ -111,6 +113,7 @@ export function mountManager(root, options) {
     open: false, tab: "cfs", sheet: null, busy: "", form: "compact",
     filters: { scope: "rangees", text: "", material: "", colour: "", place: "" }, journalFilter: "", showFiches: false, choices: {}, selected: new Set(), copies: "1",
     signature: "", toastTimer: 0, fullWidth: 0, placed: "", refs: {}, resetScroll: false, liveKey: "", liveDraws: {},
+    print: null, printLoading: false, planned: null, outlook: null,
   };
   function h(tag, attrs, ...children) {
     const node = document.createElement(tag);
@@ -284,6 +287,7 @@ export function mountManager(root, options) {
     app.statusAt = clock();
     render(); place();
     if (app.open && app.status) {
+      loadPrint();
       loadMaterials();
       if (app.tab === "journal" && app.status.revision !== app.journalRevision && clock() - app.journalAt >= (app.journalError ? JOURNAL_MS : 0)) loadJournal(true);
     }
@@ -420,6 +424,65 @@ export function mountManager(root, options) {
   function toneOf(now) { return now.remaining && now.remaining.exhausted ? " is-warn" : now.low ? " is-low" : ""; }
   function usedLine(used) { return metres(used.mm) + (used.g == null ? "" : " · " + grams(used.g)); }
   function whenUsed() { const live = liveCount(); return live && live.period && live.period.kind === "job" ? "cette impression" : "hors impression"; }
+  // ---- what the print under way will still take: the slicer's figures for the
+  // file, the slots its filaments draw from, and the automatic refill
+  function liveJob() { const live = liveCount(); return live && live.period && live.period.kind === "job" ? live.period : null; }
+  async function loadPrint() {
+    const job = liveJob();
+    if (!job) { app.print = null; app.planned = null; renderLive(); return; }
+    if (app.printLoading) return;
+    app.printLoading = true;
+    try {
+      const payload = await call("GET", PRINT, null, TIMEOUTS.status);
+      const status = (payload.result && payload.result.status) || {};
+      const stats = status.print_stats || {}, gate = status.kctrl_print_gate || {};
+      const file = String(stats.filename || job.file || "");
+      const bare = (name) => String(name || "").replace(/^\//, "");
+      app.print = { file, running: ["printing", "paused"].includes(stats.state), table: gate.table || {},
+        started: bare(gate.confirmed_name) === bare(file) ? gate.confirmed_map || {} : {}, refill: refillOf(status.box) };
+      const key = String(job.id) + "|" + file;
+      const kept = app.planned && app.planned.key === key ? app.planned : null;
+      if (file && !(kept && (!kept.error || clock() - kept.at < PLANNED_RETRY_MS))) {
+        app.planned = { key, items: null, error: "", at: clock() };
+        try {
+          const answer = await call("GET", API + "planned?file=" + encodeURIComponent(bare(file)), null, TIMEOUTS.status);
+          app.planned = { key, items: answer.result && Array.isArray(answer.result.planned) ? answer.result.planned : [], error: "", at: clock() };
+        } catch (error) { app.planned = { key, items: null, error: error.message, at: clock() }; }
+      }
+    } catch (_) { app.print = null; /* the next reading tries again */ }
+    finally { app.printLoading = false; }
+    renderLive();
+  }
+  // null while there is nothing to foresee; kept until one of its sources moves.
+  function outlook() {
+    const live = liveCount();
+    if (!liveJob() || !app.print || !app.print.running || !app.planned || !app.planned.items) return null;
+    const kept = app.outlook;
+    if (kept && kept.status === app.status && kept.print === app.print && kept.planned === app.planned) return kept.result;
+    const filaments = plannedFilaments(app.planned.items);
+    let result = null;
+    if (filaments.length) {
+      const left = {}, fiches = {};
+      for (const spool of Object.values(byId())) {
+        const now = nowOf(spool).remaining;
+        left[spool.id] = now ? now.net_g : null;
+        fiches[spool.id] = ficheOf(spool.filament);
+      }
+      result = forecast({ filaments, assignments: currentSlots(filaments, app.print.table, live.route), started: app.print.started,
+        slots: spoolSlots(app.status).slots, left, fiches, live, refill: app.print.refill });
+    }
+    app.outlook = { status: app.status, print: app.print, planned: app.planned, result };
+    return result;
+  }
+  function comingOf(id) { const result = outlook(); const sum = result && result.spools[id]; return sum && sum.g > 0 ? sum : null; }
+  function endText(sum) { return sum.end_g == null ? "inconnu" : sum.exhausted ? "vide" : "~" + grams(sum.end_g); }
+  function liveComing(key, name, id) {
+    return liveNode(key, "span", (node) => {
+      const sum = comingOf(id);
+      node.className = name; node.hidden = !sum;
+      fill(node, sum ? [h("span", null, (sum.relay ? "relais ~" : "encore ~") + grams(sum.g)), " · ", h("span", null, "fin " + endText(sum))] : null);
+    });
+  }
   // A node the count redraws on its own, without touching what is being typed.
   function liveNode(key, tag, draw) {
     const node = h(tag);
@@ -439,9 +502,12 @@ export function mountManager(root, options) {
   function gauge(spool) {
     const now = nowOf(spool);
     const share = gaugeOf(spool, now);
-    return share ? h("span", { class: "spools-gauge" + toneOf(now), "aria-hidden": "true" },
-      h("span", { class: "spools-gauge-left", style: "width:" + share.left + "%" }),
-      share.used ? h("span", { class: "spools-gauge-used", style: "width:" + share.used + "%" }) : null) : null;
+    if (!share) return null;
+    const coming = comingShare(spool, comingOf(spool.id), share.left);
+    return h("span", { class: "spools-gauge" + toneOf(now), "aria-hidden": "true" },
+      h("span", { class: "spools-gauge-left", style: "width:" + figure(share.left - coming).replace(",", ".") + "%" }),
+      coming ? h("span", { class: "spools-gauge-coming", style: "width:" + coming + "%" }) : null,
+      share.used ? h("span", { class: "spools-gauge-used", style: "width:" + share.used + "%" }) : null);
   }
   function liveUsed(key, name, id, after) {
     return liveNode(key, "span", (node) => {
@@ -936,11 +1002,12 @@ export function mountManager(root, options) {
       spool ? liveRemaining("slot-left-" + view.slot, "span", "remain", spool.id) : null,
       spool ? liveNode("slot-gauge-" + view.slot, "span", (node) => { node.className = "spools-gauge-box"; const now = spoolById(spool.id); if (now) fill(node, gauge(now)); }) : null,
       spool ? liveUsed("slot-used-" + view.slot, "spools-used", spool.id) : null,
+      spool ? liveComing("slot-coming-" + view.slot, "spools-coming", spool.id) : null,
       h("span", { class: "note is-" + status.tone }, capital(status.text)));
   }
   function renderLive() {
     const live = liveCount();
-    const key = JSON.stringify([live, app.status ? app.status.revision : 0]);
+    const key = JSON.stringify([live, app.status ? app.status.revision : 0, app.print, app.planned]);
     if (key === app.liveKey) return;
     app.liveKey = key;
     for (const draw of Object.values(app.liveDraws)) draw();
@@ -951,29 +1018,55 @@ export function mountManager(root, options) {
   function liveView(live) {
     const period = live.period;
     const lines = [];
-    for (const item of Array.isArray(live.spools) ? live.spools : []) {
+    const drawn = Array.isArray(live.spools) ? live.spools : [];
+    const result = outlook();
+    const ahead = [];
+    for (const row of result ? result.filaments : []) for (const item of row.takes) {
+      if (item.spool && item.g > 0 && !drawn.concat(ahead).some((other) => other.spool === item.spool)) ahead.push({ slot: item.slot, spool: item.spool, mm: 0, relay: item.relay });
+    }
+    for (const item of drawn.concat(ahead)) {
       const spool = spoolById(item.spool);
       const fiche = spool ? ficheOf(spool.filament) : null;
       const now = spool ? nowOf(spool) : null;
+      const coming = comingOf(item.spool);
       const gpm = spool ? ficheGpm(spool.filament) : 0;
       lines.push(h("li", { class: "spools-use" },
         swatch(fiche ? colourKey(fiche.colour || "") : "", "is-mini"),
         h("span", { class: "spools-row-main" }, h("strong", null, spool ? spoolLabel(spool) : labelOf(item.spool)),
-          h("span", { class: "spools-sub" }, (item.slot || "emplacement inconnu") + (item.slot && item.slot === live.route ? " · engagée" : ""))),
-        h("span", { class: "spools-figure" }, h("span", { class: "spools-sub" }, "consommé"),
-          h("strong", null, usedLine({ mm: item.mm, g: gpm ? gramsOfMm(item.mm, gpm) : null }))),
+          h("span", { class: "spools-sub" }, (item.slot || "emplacement inconnu") + (item.slot && item.slot === live.route ? " · engagée" : item.relay ? " · prendra le relais" : ""))),
+        item.mm > 0 ? h("span", { class: "spools-figure" }, h("span", { class: "spools-sub" }, "consommé"),
+          h("strong", null, usedLine({ mm: item.mm, g: gpm ? gramsOfMm(item.mm, gpm) : null }))) : null,
         now ? h("span", { class: "spools-figure" + toneOf(now) }, h("span", { class: "spools-sub" }, "reste estimé"),
           h("strong", null, remainingText(now.remaining))) : null,
+        coming ? h("span", { class: "spools-figure is-coming" }, h("span", { class: "spools-sub" }, "encore à prendre"),
+          h("strong", null, "~" + grams(coming.g))) : null,
+        coming ? h("span", { class: "spools-figure" + (coming.exhausted ? " is-warn" : "") }, h("span", { class: "spools-sub" }, "à la fin"),
+          h("strong", null, endText(coming))) : null,
         spool ? gauge(spool) : null));
     }
     const route = live.route == null ? "Filament engagé : inconnu" : live.route === "" ? "Aucun filament engagé" : "Filament engagé : " + live.route;
     return [
       h("p", { class: "spools-live-head" }, period && period.kind === "job" ? "Impression en cours" + (period.file ? " : " + shortName(period.file) : "") : "Hors impression"),
+      ...outlookView(result),
       lines.length ? h("ul", { class: "spools-live-lines" }, lines) : note("Aucun filament compté pour l'instant.", "faint"),
-      lines.length && period && period.kind === "job" ? note("Mesuré à l'extrudeur, purges comprises. Les bobines sont décomptées une seule fois, à la fin.", "faint") : null,
+      lines.length && period && period.kind === "job" ? note("Mesuré à l'extrudeur, purges comprises. Les bobines sont décomptées une seule fois, à la fin."
+        + (result ? " Ce qui reste à prendre vient du trancheur : les purges à venir du CFS n'y sont pas." : ""), "faint") : null,
       live.waiting_mm > 0 ? note(metres(live.waiting_mm) + " pas encore attribués à une bobine.", "warn") : null,
       live.route && lines.length && live.spools.some((item) => item.slot === live.route) ? null : note(route, "faint"),
       period && Array.isArray(period.notes) ? period.notes.map((text) => note(text, "faint")) : null,
+    ];
+  }
+  function outlookView(result) {
+    if (!liveJob() || !app.print || !app.print.running || !app.planned) return [];
+    if (app.planned.error) return [note("Prévision indisponible : " + app.planned.error + ".", "faint")];
+    if (!app.planned.items) return [];
+    if (!result) return [note("Pas de prévision : le fichier ne dit pas combien de filament il demande.", "faint")];
+    const key = (name, text) => h("span", null, h("i", { class: name, "aria-hidden": "true" }), text);
+    return [
+      h("p", { class: "spools-totals" }, totalsText(result)),
+      ...forecastNotes(result, app.print.refill).map((item) => note(item.text + ".", item.level === "short" ? "warn" : item.level === "relay" ? "coming" : "")),
+      result.complete ? null : note("Prévision partielle : la consommation d'un filament du fichier n'est pas connue.", "faint"),
+      h("p", { class: "spools-legend" }, key("is-left", "restera à la fin"), key("is-coming", "encore à prendre"), key("is-used", "consommé")),
     ];
   }
   function stockView() {

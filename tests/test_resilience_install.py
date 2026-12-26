@@ -1387,8 +1387,9 @@ def test_avant_c_est_ce_que_les_paquets_precedents_ont_laisse():
     installed = {entry['destination']: entry['installed_sha256'] for entry in pages['files']}
     www = '/usr/data/k1-control-v1/current/www/bobines/'
     for name in PAGE_FILES:
-        assert before[name] == installed[www + name] == sha(
-            (PACKAGES / 'spool-choice-gate-v1' / 'www' / 'bobines' / name).read_bytes())
+        # The pins only: the page source has moved on since (document 126), and
+        # starts from the two files this package put on the printer.
+        assert before[name] == installed[www + name]
     # Every other pin of the earlier package, the gate apart; then every page
     # file left in place and what serves the page.
     expected = dict(recovery['protected'])
