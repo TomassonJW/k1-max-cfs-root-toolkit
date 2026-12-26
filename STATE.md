@@ -1,5 +1,12 @@
 # STATE
 
+## 26 décembre, 14:45 - prévision des bobines construite, pas encore posée
+
+Demande de Thomas : voir ce que l'impression va encore prendre sur chaque bobine, le
+relais éventuel vers la jumelle et le total. Construit et essayé hors imprimante, calcul
+vérifié sur les données d'une vraie impression. La K1 imprimait : aucune écriture, la page
+en service reste celle du 20 décembre. Document 126.
+
 ## 20 décembre, 10:32 - `interrupteurs-en-chaine-v1` posé, machine prête
 
 Demande de Thomas : un seul clic pour les trois interrupteurs, rangés sous « Power ».

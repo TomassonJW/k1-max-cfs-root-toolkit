@@ -882,3 +882,80 @@ test("once the K1 has taken the print off the library, the live line goes away",
   assert.doesNotMatch(ui.text(), /Cette impression/);
   ui.quiet();
 });
+
+const PRINT_ROUTE = "GET /printer/objects/query";
+const printStatus = (changes) => [200, { result: { status: Object.assign({
+  kctrl_print_gate: { table: { T1A: "T1A" }, confirmed_name: "cube.gcode", confirmed_map: { T1A: "T1A" } },
+  print_stats: { filename: "cube.gcode", state: "printing" }, box: { auto_refill: 1 },
+}, changes) } }];
+const plannedItems = (...items) => [200, { result: { file: "cube.gcode", planned: items, note: "" } }];
+function printingStatus(left, counter) {
+  let status = withSpool(sampleStatus(), "B001", { remaining: { net_g: left, exhausted: false, shown: { g: left, percent: left / 10, m: 1 }, gross_g: left + 250 } }, 3);
+  status.klippy.printing = true;
+  status.counter.live = counting([{ slot: "T1A", spool: "B001", mm: 10000 }], counter);
+  return status;
+}
+
+test("the window foresees the end of the print: what is still to come, what will be left", async (t) => {
+  // 100 m planned, 10 m drawn: 90 m of PLA to come, about 268 g.
+  const ui = await opened(t, { status: printingStatus(800), routes: { [PRINT_ROUTE]: printStatus(), "GET planned": plannedItems({ mm: 100000, g: 298.25 }) } });
+  await flush();
+  assert.match(ui.node("live").textContent, /Prévu ~298 g · consommé ~30 g · encore ~268 g/);
+  assert.match(ui.node("live").textContent, /restera à la fin.*encore à prendre.*consommé/);
+  assert.match(ui.node("slot-T1A").textContent, /encore ~268 g · fin ~502 g/);
+  assert.doesNotMatch(ui.node("slot-T1C").textContent, /encore ~|relais ~/);
+  assert.doesNotMatch(ui.node("live").textContent, /relais|manquera/);
+  // It follows the print without anyone asking.
+  ui.server.status = copy(ui.server.status);
+  ui.server.status.counter.live.spools[0].mm = 60000;
+  ui.advance(5000); ui.tick(); await flush();
+  assert.match(ui.node("slot-T1A").textContent, /encore ~119 g · fin ~502 g/);
+  assert.deepEqual(ui.posts(), []);
+  ui.quiet();
+});
+
+test("a spool too short empties, and its pair takes the rest", async (t) => {
+  // 30 g already drawn: 170 g left for 268 g to come. T1C pairs with T1A.
+  const status = printingStatus(200);
+  const pair = status.slots.find((slot) => slot.slot === "T1C");
+  pair.status = "ok";
+  pair.observed = copy(status.slots.find((slot) => slot.slot === "T1A").observed);
+  const routes = { [PRINT_ROUTE]: printStatus(), "GET planned": plannedItems({ mm: 100000, g: 298.25 }) };
+  const ui = await opened(t, { status, routes });
+  await flush();
+  assert.match(ui.node("slot-T1A").textContent, /encore ~170 g · fin vide/);
+  assert.match(ui.node("slot-T1C").textContent, /relais ~98 g · fin ~702 g/);
+  assert.match(ui.node("live").textContent, /T1A sera vide avant la fin : relais automatique vers T1C \(~98 g\)/);
+  assert.match(ui.node("live").textContent, /T1C · prendra le relais/);
+  ui.quiet();
+});
+
+for (const [why, refill, paired] of [["no pair", 1, false], ["the refill switched off", 0, true]]) {
+  test(why + ": the window says how much will be missing", async (t) => {
+    const status = printingStatus(200);
+    const pair = status.slots.find((slot) => slot.slot === "T1C");
+    pair.status = "ok";
+    pair.observed = copy(status.slots.find((slot) => slot.slot === "T1A").observed);
+    if (!paired) pair.observed.colour = "000FF00";
+    const ui = await opened(t, { status, routes: { [PRINT_ROUTE]: printStatus({ box: { auto_refill: refill } }), "GET planned": plannedItems({ mm: 100000, g: 298.25 }) } });
+    await flush();
+    assert.match(ui.node("live").textContent, /T1A.*manquera ~98 g/);
+    assert.doesNotMatch(ui.node("slot-T1C").textContent, /relais ~/);
+    ui.quiet();
+  });
+}
+
+test("a file without figures foresees nothing, and says so", async (t) => {
+  const mute = await opened(t, { status: printingStatus(800), routes: { [PRINT_ROUTE]: printStatus(), "GET planned": plannedItems() } });
+  await flush();
+  assert.match(mute.node("live").textContent, /Pas de prévision : le fichier ne dit pas/);
+  assert.doesNotMatch(mute.node("slot-T1A").textContent, /encore ~/);
+  mute.quiet();
+});
+
+test("a K1 at rest foresees nothing", async (t) => {
+  const rest = await opened(t, { status: sampleStatus(), routes: { [PRINT_ROUTE]: printStatus(), "GET planned": plannedItems({ mm: 100000, g: 298.25 }) } });
+  await flush();
+  assert.doesNotMatch(rest.text(), /encore ~|Prévu ~|Pas de prévision/);
+  rest.quiet();
+});

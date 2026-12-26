@@ -6,9 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  LAUNCHED_MS, MARGIN, NAMES, assign, buildModel, colourName, compatibility, completeness,
-  countingUnverified, elapsedLabel, figure, gramsLabel, isLight, mapParam, nextToConnect,
-  normaliseHex, overlayMode, pendingKey, plannedGrams, shortName, shortfalls, slotRemaining,
+  LAUNCHED_MS, NAMES, assign, buildModel, colourName, compatibility, completeness,
+  countingUnverified, elapsedLabel, endNotice, endState, figure, gramsLabel, isLight, mapParam, nextToConnect,
+  normaliseHex, overlayMode, pendingKey, plannedGrams, shortName, slotRemaining,
   spoolSlots, startNotes, summaryLine, unidentified, unidentifiedNote, unidentifiedSlots,
 } from "./www/bobines/logic.js";
 
@@ -215,11 +215,94 @@ for (const phase of ["waiting", "heating", "cutting", "rewinding", "finalizing",
     assert.equal(overlayMode({ launchedAt: 999, dismissedKey: pendingKey(model) }, model, 1000), "ending");
   });
 }
-test("failure remains visible after the callback drained", () => {
-  const model = buildModel({ kctrl_print_gate: { end: {
-    enabled: true, pending: false, phase: "failed", failure: "cut_refused" } } });
+
+// resilience-v1: the page blocks exactly where the gate refuses a start.
+// The same table is read against the gate in tests/test_resilience_gate.py.
+const END = (phase, pending = false, more = {}) => ({ enabled: true, pending, phase, ...more });
+const RELEASED = [
+  END("idle"), END("complete"), END("failed"), END("failed", false, { failure: "cut_refused" }),
+];
+const HELD = [
+  END("failed", true), END("failed", true, { failure: "cut_refused" }), END("shutdown"),
+  END("shutdown", false, { failure: "printer_shutdown_or_disconnect" }),
+  END("complete", false, { thermal_failure: "nonzero" }), END("failed", false, { thermal_failure: "nonzero" }),
+  END("waiting"), END("heating"), END("cutting"), END("rewinding"), END("finalizing"),
+  END("idle", true), END("complete", true), END("unknown", true), END("future"),
+  { enabled: false, pending: false, phase: "complete" }, {},
+];
+for (const end of RELEASED) {
+  test("end released, a start may leave " + JSON.stringify(end), () => {
+    assert.equal(endState(end).blocked, false);
+    assert.notEqual(buildModel({ kctrl_print_gate: { ...GATE, end } }).view, "ending");
+  });
+}
+for (const end of HELD) {
+  test("end held, no start " + JSON.stringify(end), () => {
+    assert.equal(endState(end).blocked, true);
+    assert.equal(buildModel({ kctrl_print_gate: { ...GATE, end } }).view, "ending");
+  });
+}
+test("a failed end that is over leaves a notice and locks nothing", () => {
+  const model = buildModel({ kctrl_print_gate: { ...GATE, pending: 0, end: {
+    enabled: true, pending: false, phase: "failed", failure: "cut_refused", job_epoch: 7 } } });
+  assert.equal(model.end.kind, "failed");
+  assert.equal(model.end.blocked, false);
   assert.equal(model.end.title, "Fin incomplète");
-  assert.equal(model.view, "ending");
+  assert.match(model.end.hint, /resté en tête/);
+  assert.match(model.end.hint, /prochain départ le revérifie/);
+  assert.equal(model.view, "idle");
+  assert.equal(endNotice(model), model.end);
+  assert.equal(model.endKey, "7:failed");
+});
+test("a failed end never takes the place of a held file or of a print", () => {
+  const end = { enabled: true, pending: false, phase: "failed", failure: "cut_refused" };
+  assert.equal(buildModel({ kctrl_print_gate: { ...GATE, end } }).view, "choice");
+  assert.equal(buildModel({ print_stats: { state: "printing" },
+    kctrl_print_gate: { ...GATE, pending: 0, end } }).view, "printing");
+});
+test("only a failed end that is over is a notice", () => {
+  const of = (end) => endNotice(buildModel({ kctrl_print_gate: { ...GATE, end } }));
+  for (const end of [undefined, null, { enabled: false, pending: false, phase: "disabled" },
+    END("idle"), END("complete"), END("rewinding", true), END("failed", true), END("shutdown"),
+    END("failed", false, { thermal_failure: "nonzero" }), {}]) {
+    assert.equal(of(end), null, JSON.stringify(end));
+  }
+  assert.equal(endNotice(null), null);
+  assert.equal(endNotice({}), null);
+  assert.ok(of(END("failed")));
+});
+test("each held end says what to do, in its own words", () => {
+  assert.match(endState(END("failed", true)).hint, /termine sa dernière action/);
+  assert.match(endState(END("shutdown")).hint, /Éteignez puis rallumez/);
+  assert.match(endState(END("failed", false, { thermal_failure: "nonzero" })).hint, /Vérifiez immédiatement/);
+  assert.equal(endState(END("future")).title, "Fin non vérifiée");
+  assert.equal(endState(END("rewinding", true)).title, "Fin en cours");
+});
+test("the window says a failed end once, then steps aside", () => {
+  const failed = { enabled: true, pending: false, phase: "failed", failure: "cut_refused", job_epoch: 4 };
+  const model = buildModel({ kctrl_print_gate: { wrapped: 1, end: failed } });
+  assert.equal(overlayMode({}, model, 0), "ending");
+  assert.equal(overlayMode({ dismissedEndKey: model.endKey }, model, 0), "hidden");
+  // Folded while it ran: the failure opens the window again.
+  const running = buildModel({ kctrl_print_gate: { wrapped: 1,
+    end: { enabled: true, pending: true, phase: "rewinding", job_epoch: 4 } } });
+  assert.notEqual(running.endKey, model.endKey);
+  assert.equal(overlayMode({ dismissedEndKey: running.endKey }, model, 0), "ending");
+  // A held file takes the window, a print never gets it.
+  const held = buildModel({ kctrl_print_gate: { ...GATE, end: failed } });
+  assert.equal(overlayMode({}, held, 0), "choice");
+  const printing = buildModel({ print_stats: { state: "printing" },
+    kctrl_print_gate: { ...GATE, pending: 0, end: failed } });
+  assert.equal(overlayMode({}, printing, 0), "hidden");
+  // The launch flash of the window keeps its turn.
+  assert.equal(overlayMode({ launchedAt: 1000 }, model, 1001), "launched");
+});
+test("the start after a failed end is told that the head is checked again", () => {
+  const end = { enabled: true, pending: false, phase: "failed", failure: "cut_refused" };
+  const model = buildModel({ kctrl_print_gate: { ...GATE, end } });
+  const note = { slot: "", level: "warn", text: "fin précédente incomplète : ce départ revérifie le filament en tête" };
+  assert.deepEqual(startNotes(model, null, []), [note]);
+  assert.deepEqual(startNotes(buildModel({ kctrl_print_gate: GATE }), null, []), []);
 });
 test("thermal failure takes priority and does not assert heaters stopped", () => {
   const model = buildModel({ kctrl_print_gate: { end: {
@@ -292,15 +375,111 @@ test("shared view renders end, failure and lost connection without launch contro
     assert.equal(nodes["state-label"].textContent, "Fin en cours");
     assert.equal(modes.at(-1), "ending");
     assert.doesNotMatch(nodes.main.text(), /Choisir ses bobines|Impression terminée/);
-    status.kctrl_print_gate.end = { enabled: true, pending: false, phase: "failed", failure: "cut_refused" };
+    // The end stopped and its last action still runs: held.
+    status.kctrl_print_gate.end = { enabled: true, pending: true, phase: "failed", failure: "cut_refused", job_epoch: 1 };
     await app.poll();
     assert.match(nodes.main.text(), /Fin incomplète/);
+    assert.match(nodes.main.text(), /termine sa dernière action/);
+    assert.equal(modes.at(-1), "ending");
+    assert.doesNotMatch(nodes.main.text(), /Vous pouvez relancer|Compris/);
+    // Over: the window says it once and offers nothing but to go on.
+    status.kctrl_print_gate.end = { enabled: true, pending: false, phase: "failed", failure: "cut_refused", job_epoch: 1 };
+    await app.poll();
+    assert.match(nodes.main.text(), /Fin incomplète/);
+    assert.match(nodes.main.text(), /Vous pouvez relancer/);
+    assert.match(nodes.main.text(), /prochain départ le revérifie/);
+    assert.match(nodes.main.text(), /Compris/);
+    assert.doesNotMatch(nodes.main.text(), /Liste des fichiers|Ou partez d'ici/);
+    assert.equal(nodes["state-label"].textContent, "Fin incomplète");
+    assert.equal(modes.at(-1), "ending");
+    app.minimise();
+    assert.equal(modes.at(-1), "hidden");
+    await app.poll();
+    assert.equal(modes.at(-1), "hidden");
+    // A file held after that failed end opens the choice, with the note.
+    status.kctrl_print_gate = { ...GATE, end: status.kctrl_print_gate.end };
+    await app.poll();
+    assert.equal(modes.at(-1), "choice");
+    assert.match(nodes.main.text(), /fin précédente incomplète : ce départ revérifie le filament en tête/);
+    assert.match(nodes.main.text(), /Lancer l'impression/);
+    status.kctrl_print_gate = { wrapped: 1, end: status.kctrl_print_gate.end };
+    await app.poll();
+    assert.equal(modes.at(-1), "hidden");
+    // Connection lost while another end runs: nothing asserted, nothing offered.
+    status.kctrl_print_gate.end = { enabled: true, pending: true, phase: "rewinding", job_epoch: 2 };
+    await app.poll();
+    assert.equal(modes.at(-1), "ending");
     fail = true;
     await app.poll();
     assert.match(nodes.main.text(), /Imprimante injoignable/);
     assert.equal(nodes["state-label"].textContent, "Hors ligne");
     assert.doesNotMatch(nodes.main.text(), /Choisir ses bobines|Impression terminée/);
     assert.ok(methods.every(method => method === "GET"));
+    app.stop();
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+    }
+  }
+});
+
+// The page, not the window: a failed end that is over leaves the rest screen
+// usable, with its files, and says what happened.
+test("page at rest after a failed end explains and lets a file be chosen", async () => {
+  const { mount } = await import("./www/bobines/bobines.js");
+  class Element {
+    constructor(tag) { this.tag = tag; this.children = []; this.style = {}; this.listeners = {}; }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    setAttribute(key, value) { this[key] = value; }
+    addEventListener(key, value) { this.listeners[key] = value; }
+    querySelector() { return null; }
+    text() { return [this.textContent || "", ...this.children.map(n => typeof n === "string" ? n : n.text())].join(" "); }
+  }
+  const all = (node, keep, out = []) => {
+    if (typeof node === "string") return out;
+    if (keep(node)) out.push(node);
+    for (const child of node.children) all(child, keep, out);
+    return out;
+  };
+  const saved = Object.fromEntries(["Node", "document", "fetch", "setInterval", "clearInterval"].map(k => [k, globalThis[k]]));
+  const nodes = Object.fromEntries(["main", "status", "state-label", "offline", "toast"].map(k => [k, new Element("div")]));
+  const status = { print_stats: { state: "complete", filename: "job.gcode" }, kctrl_print_gate: {
+    wrapped: 1, last: "fin: cut_refused",
+    end: { enabled: true, pending: false, phase: "failed", failure: "cut_refused", job_epoch: 2 } } };
+  try {
+    globalThis.Node = Element;
+    globalThis.document = { createElement: tag => new Element(tag), createTextNode: text => String(text) };
+    globalThis.setInterval = () => 1;
+    globalThis.clearInterval = () => {};
+    globalThis.fetch = async (path) => {
+      if (String(path).startsWith("/server/files/list")) {
+        return { ok: true, json: async () => ({ result: [{ path: "piece.gcode", modified: 1700000000 }] }) };
+      }
+      return { ok: true, json: async () => ({ result: { status } }) };
+    };
+    const app = mount({ getElementById: key => nodes[key] }, { overlay: false });
+    await new Promise(resolve => setImmediate(resolve));
+    await app.poll();
+    await new Promise(resolve => setImmediate(resolve));
+    await app.poll();
+    const text = nodes.main.text();
+    assert.match(text, /Fin incomplète/);
+    assert.match(text, /Vous pouvez relancer/);
+    assert.match(text, /Le filament est peut-être resté en tête\. Le prochain départ le revérifie\./);
+    assert.doesNotMatch(text, /Rien en attente|Aucune impression n'attend de choix/);
+    assert.equal(nodes["state-label"].textContent, "Fin incomplète");
+    assert.match(nodes.status.className, /is-paused/);
+    const buttons = all(nodes.main, node => node.tag === "button");
+    assert.ok(buttons.length >= 1);
+    assert.ok(buttons.every(node => node.disabled !== true));
+    assert.match(text, /Choisir ses bobines/);
+    // The same screen once the next start reset the end: back to plain rest.
+    status.kctrl_print_gate.end = { enabled: true, pending: false, phase: "idle", job_epoch: 3 };
+    await app.poll();
+    assert.match(nodes.main.text(), /Rien en attente/);
+    assert.equal(nodes["state-label"].textContent, "Impression terminée");
+    assert.match(nodes.status.className, /is-idle/);
     app.stop();
   } finally {
     for (const [key, value] of Object.entries(saved)) {
@@ -451,32 +630,6 @@ test("the planned grams are the slicer's, or its length weighed with the fiche",
   assert.equal(plannedGrams(undefined, null), null);
 });
 
-test("a spool that may run short is told, without blocking the launch", () => {
-  const info = spoolSlots(MANAGER);
-  const filaments = [
-    { index: 0, logical: "T1A", used: 1 }, { index: 1, logical: "T1B", used: 1 },
-    { index: 2, logical: "T1C", used: 0 }, { index: 3, logical: "T1D", used: 1 },
-    { index: 4, logical: "T2A", used: 1 }, { index: 5, logical: "T2B", used: 1 },
-  ];
-  const planned = { items: [
-    { mm: 17000, g: 52 }, { mm: 100000, g: 310 }, { mm: 0, g: 0 }, { mm: 2000, g: 0 },
-    { mm: 5000, g: 15 }, { mm: 5000, g: 15 },
-  ] };
-  const assignments = { T1A: "T2B", T1B: "T1B", T1D: "T2D", T2A: "T2A", T2B: "T1D" };
-  assert.equal(MARGIN, 0.1);
-  assert.deepEqual(shortfalls(filaments, assignments, info, planned), [
-    { slot: "T2B", level: "short", text: "T2B : reste ~38 g, le fichier en demande ~52 g" },
-    { slot: "T1B", level: "tight", text: "T1B : reste ~338 g pour ~310 g demandés, marge faible" },
-    { slot: "T2D", level: "short", text: "T2D : reste ~0 g, le fichier en demande ~6 g" },
-  ]);
-  // Doubtful or unknown spools say nothing about what they hold, and so
-  // does a file whose plan could not be read.
-  assert.deepEqual(shortfalls(filaments, { T2A: "T2A", T2B: "T1D" }, info, planned), []);
-  assert.deepEqual(shortfalls(filaments, assignments, info, null), []);
-  assert.deepEqual(shortfalls(filaments, assignments, null, planned), []);
-  assert.deepEqual(shortfalls(filaments, { T1B: "T1B" }, info, { items: [{ mm: 1, g: 1 }, { mm: 1000, g: 300 }] }), []);
-});
-
 test("the count is said unverified until a weighing has checked it", () => {
   const info = spoolSlots(MANAGER);
   assert.equal(countingUnverified(info), true);
@@ -490,13 +643,14 @@ test("the count is said unverified until a weighing has checked it", () => {
 test("the notes over the launch button come in order and need the manager", () => {
   const info = spoolSlots(MANAGER);
   const model = choiceModel();
-  const planned = { items: [{ mm: 17000, g: 52 }, { mm: 0, g: 0 }] };
-  const notes = startNotes(model, { T1A: "T2B" }, info, planned);
+  const foreseen = [{ slot: "T2B", level: "short", text: "T2B : il manquera ~14 g" }];
+  const notes = startNotes(model, info, foreseen);
   assert.deepEqual(notes.map((note) => note.level), ["short", "warn", "faint"]);
-  assert.equal(notes[0].text, "T2B : reste ~38 g, le fichier en demande ~52 g");
+  assert.equal(notes[0].text, "T2B : il manquera ~14 g");
+  assert.equal(foreseen.length, 1);
   assert.match(notes[1].text, /^T1A : bobine sans puce/);
   assert.equal(notes[2].text, "décompte non encore vérifié par pesée");
-  assert.deepEqual(startNotes(model, { T1A: "T2B" }, null, planned), []);
+  assert.deepEqual(startNotes(model, null, foreseen), []);
 });
 
 // The start window on the page, with the manager answering, then gone: the
@@ -570,7 +724,9 @@ test("start window reads the manager, warns without blocking and falls back with
     assert.doesNotMatch(main.text(), /reste ~/);
     // The operator connects the black filament to the nearly empty blue spool.
     card(main, "T2B").listeners.click();
-    assert.match(main.text(), /T2B : reste ~38 g, le fichier en demande ~52 g/);
+    assert.match(main.text(), /T2B : il manquera ~14 g, aucune bobine de même matière et même couleur/);
+    assert.match(card(main, "T2B").text(), /prendra ~38 g\s+·\s+fin vide/);
+    assert.match(main.text(), /Le fichier demande ~52 g/);
     const launch = all(main, (node) => node.tag === "button" && node.text().includes("Lancer l'impression"))[0];
     assert.ok(launch);
     assert.ok(!launch.disabled);

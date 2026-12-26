@@ -42,7 +42,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/styles.css",
       "before_sha256": "fc20dcef4e4c0c1eee0f9a301de8d8b295fa795088df57e7534e8a58ea3abaa8",
       "installed_sha256": "80c26e024e3b0c940bdd4c2651dec228d2dacda37b47271b82c4857260f2bad5",
-      "sha256": "34c3b471e94137b65bb39fe8d2b799e21a857576ff5222535e64bfcbc00cef7c",
+      "sha256": "030a8e67eb377f2c4ea483ba8f636d1df1f6de88200cbde37eea17aff5ae07d2",
       "mode": "0644"
     },
     {
@@ -50,7 +50,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/bobines.js",
       "before_sha256": "798621ae3e65405a6d51d8e1ab68e252c9c32bf7d43e51f1eeb0d2b41635ad7d",
       "installed_sha256": "52760957f8d3b32997e1236ea4b744efc1047c16b11eb06a7a987a69a4417ed4",
-      "sha256": "52760957f8d3b32997e1236ea4b744efc1047c16b11eb06a7a987a69a4417ed4",
+      "sha256": "5a74eb75b92ef8ca1eda1d8e5e2ca501def21c20744998f2477dde515126a564",
       "mode": "0644"
     },
     {
@@ -58,7 +58,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/logic.js",
       "before_sha256": "927de5ad17e04f69fd5e7f6a49e9a3b5d2bef152666d4bde9034be4d618ed4a8",
       "installed_sha256": "3f7513c8bf6eecea1452519438c862b8d901784718c7e1bf07b4519fa2ae8ab8",
-      "sha256": "3f7513c8bf6eecea1452519438c862b8d901784718c7e1bf07b4519fa2ae8ab8",
+      "sha256": "69d672c4a75cb2947adefd9ba9dc51a6740dd99ec034aa336dc90702170d3b09",
       "mode": "0644"
     },
     {
@@ -74,7 +74,7 @@
       "destination": "/usr/data/k1-control-v1/current/www/bobines/spools.js",
       "before_sha256": null,
       "installed_sha256": "60711eada60f472d2e18d8b20342d193ffcbeaae1e0c475eace77b8d1f0725cc",
-      "sha256": "9f844f77b11c1efcaa8a7b80eff6c4e500f1a2760c2123a19e0030965709c361",
+      "sha256": "e698b1496e18196036b8f95608de0d72953d9a58dc671042cc3421cc5ec5811e",
       "mode": "0644"
     },
     {

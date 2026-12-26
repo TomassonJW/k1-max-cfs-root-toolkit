@@ -13,10 +13,11 @@
 // printer checks the same thing again in KCTRL_GATE_CONFIRM before starting.
 
 import {
-  NAMES, assign, buildModel, colourName, compatibility, completeness, elapsedLabel,
-  isLight, mapParam, nextToConnect, normaliseHex, overlayMode, pendingKey,
+  NAMES, assign, buildModel, colourName, compatibility, completeness, elapsedLabel, endNotice,
+  gramsLabel, isLight, mapParam, nextToConnect, normaliseHex, overlayMode, pendingKey,
   shortName, slotRemaining, spoolSlots, startNotes, summaryLine, unidentified, usedFilaments,
 } from "./logic.js";
+import { forecast, forecastNotes, refillOf } from "./forecast.js";
 
 const POLL_MS = 1000;
 const TIMEOUT_MS = 4000;
@@ -59,6 +60,7 @@ export function mount(root, options) {
     spoolsFails: 0,
     spoolsLoading: false,
     planned: { key: "", items: null },
+    refill: null,
     signature: "",
     toastTimer: 0,
     // Window only: what is on screen, the file put aside, the launch sent.
@@ -107,10 +109,11 @@ export function mount(root, options) {
     if (app.polling) return;
     app.polling = true;
     try {
-      const payload = await call("GET", "/printer/objects/query?kctrl_print_gate&print_stats");
+      const payload = await call("GET", "/printer/objects/query?kctrl_print_gate&print_stats&box=auto_refill");
       const status = (payload && payload.result && payload.result.status) || {};
       app.installed = Object.prototype.hasOwnProperty.call(status, "kctrl_print_gate");
       app.model = buildModel(status);
+      app.refill = refillOf(status.box);
       app.online = true;
     } catch (_) {
       app.online = false;
@@ -305,7 +308,8 @@ export function mount(root, options) {
   // The window only: put the choice aside for this file, or bring it back.
   function minimise() {
     if (!overlay) return;
-    if (app.model && app.model.view === "ending") {
+    if (app.model && app.mode === "ending") {
+      // The end on screen, running or failed and over: this one, not a file.
       app.dismissedEndKey = app.model.endKey;
     } else {
       if (!app.key) return;
@@ -369,7 +373,7 @@ export function mount(root, options) {
     if (model.state === "paused") return "En pause";
     if (model.pending) return "Choix en attente";
     if (!model.wrapped) return "Porte inactive";
-    if (model.end.kind === "complete") return model.end.title;
+    if (model.end.kind === "complete" || endNotice(model)) return model.end.title;
     if (model.state === "complete") return "Impression terminée";
     if (model.state === "cancelled") return "Impression annulée";
     if (model.state === "error") return "Erreur d'impression";
@@ -383,6 +387,7 @@ export function mount(root, options) {
     if (model.state === "printing") return "is-printing";
     if (model.state === "paused") return "is-paused";
     if (model.pending) return "is-choice";
+    if (endNotice(model)) return "is-paused";
     return "is-idle";
   }
 
@@ -421,7 +426,7 @@ export function mount(root, options) {
 
     const signature = JSON.stringify([
       model, app.installed, app.online, app.assignments, app.active, app.busy,
-      app.armed, app.files, app.mode, app.spools, app.planned,
+      app.armed, app.files, app.mode, app.spools, app.planned, app.refill,
     ]);
     if (signature === app.signature) {
       const live = ui.main.querySelector("#elapsed");
@@ -455,6 +460,15 @@ export function mount(root, options) {
         model.end.hint, "is-quiet"));
       return;
     }
+    if (overlay && app.mode === "ending") {
+      // A failed end that is over: said once in the window, nothing blocked.
+      main.append(hero(model.end.title, "Vous pouvez relancer", model.end.hint, "is-quiet"));
+      main.append(h("section", { class: "actions" },
+        h("div", { class: "summary" }, "Lancez la prochaine impression comme d'habitude."),
+        h("div", { class: "buttons" },
+          h("button", { class: "btn is-primary", type: "button", onclick: minimise }, "Compris"))));
+      return;
+    }
     if (overlay && app.mode === "launched") renderLaunched(model);
     else if (model.view === "choice") renderChoice(model);
     else if (model.view === "printing") renderPrinting(model);
@@ -469,10 +483,27 @@ export function mount(root, options) {
       meta ? h("p", { class: "meta" }, meta) : null);
   }
 
+  // What the waiting file will take from each spool, as the choice stands.
+  function foresee(model) {
+    const items = app.spools && app.planned.key === app.key ? app.planned.items : null;
+    const filaments = items ? usedFilaments(model.filaments).map((entry) =>
+      ({ index: entry.index, logical: entry.logical, item: items[entry.index] })) : [];
+    if (!filaments.some((entry) => app.assignments[entry.logical])) return null;
+    const left = {}, fiches = {};
+    for (const known of Object.values(app.spools.slots)) {
+      if (!known.spool) continue;
+      left[known.spool.id] = known.spool.remaining ? known.spool.remaining.net_g : null;
+      fiches[known.spool.id] = known.fiche;
+    }
+    return forecast({ filaments, assignments: app.assignments, started: app.assignments,
+      slots: app.spools.slots, left, fiches, live: null, refill: app.refill });
+  }
+
   function renderChoice(model) {
     const used = usedFilaments(model.filaments);
     const check = completeness(model.filaments, app.assignments);
     const activeEntry = model.filaments.find((entry) => entry.logical === app.active) || null;
+    const foreseen = foresee(model);
     const heroNode = hero(
       check.complete ? "Tout est raccordé" : "À vous de choisir",
       shortName(model.name),
@@ -543,17 +574,18 @@ export function mount(root, options) {
         h("span", { class: "count" }, activeEntry
           ? "pour le filament " + (activeEntry.index + 1)
           : (check.complete ? "touchez une bobine prise pour la changer" : ""))),
-      spoolGrid(model, activeEntry, true, app.assignments)));
+      spoolGrid(model, activeEntry, true, app.assignments, false, foreseen)));
 
     // Launch, under what the spool manager has to say about it.
     const summary = summaryLine(model.filaments, app.assignments);
-    const notes = startNotes(model, app.assignments, app.spools,
-      app.planned.key === app.key ? app.planned : null);
+    const notes = startNotes(model, app.spools, foreseen ? forecastNotes(foreseen, app.refill) : []);
     ui.main.append(h("section", { class: "actions" },
       notes.length
         ? h("ul", { class: "warnings" }, notes.map((note) => h("li", { class: "is-" + note.level }, note.text)))
         : null,
-      h("div", { class: "summary " + (check.complete ? "is-ready" : "") }, summary),
+      h("div", { class: "summary " + (check.complete ? "is-ready" : "") }, summary,
+        check.complete && foreseen && foreseen.total_g > 0
+          ? h("span", { class: "summary-need" }, "Le fichier demande ~" + gramsLabel(foreseen.total_g) + " g" + (foreseen.complete ? "" : " au moins")) : null),
       h("div", { class: "buttons" },
         h("button", {
           class: "btn is-danger",
@@ -582,7 +614,7 @@ export function mount(root, options) {
   // while choosing, the confirmed map of a print launched from here, nothing
   // otherwise, so a badge never shows a pairing that is not the current one.
   // `before` says the remaining shown predates the print running.
-  function spoolGrid(model, activeEntry, clickable, owners, before) {
+  function spoolGrid(model, activeEntry, clickable, owners, before, foreseen) {
     const grid = h("div", { class: "spool-grid" });
     if (model.units.length === 0) {
       grid.append(h("p", { class: "empty" }, "Aucune unité CFS connectée."));
@@ -601,6 +633,8 @@ export function mount(root, options) {
         const unknown = !slot.loaded && unidentified(known);
         const restNotes = rest ? [rest.note, before && rest.kind === "spool" ? "avant cette impression" : ""]
           .filter(Boolean) : [];
+        const coming = foreseen && foreseen.slots[slot.name] && foreseen.slots[slot.name].g > 0 ? foreseen.slots[slot.name] : null;
+        const sum = coming && known && known.spool ? foreseen.spools[known.spool.id] : null;
         const classes = ["spool"];
         if (!slot.loaded) classes.push(unknown ? "is-unknown" : "is-empty");
         if (!clickable) classes.push("is-static");
@@ -624,6 +658,9 @@ export function mount(root, options) {
                 colour ? [h("br"), h("span", { class: "hex" }, "#" + colour)] : null),
               rest ? h("span", { class: "remain" + (rest.level ? " is-" + rest.level : "") }, rest.text) : null,
               ...restNotes.map((note) => h("span", { class: "remain-note" }, note)),
+              coming ? h("span", { class: "spools-coming" },
+                h("span", null, (coming.relay ? "relais ~" : "prendra ~") + gramsLabel(coming.g) + " g"),
+                sum && sum.end_g != null ? [" · ", h("span", null, "fin " + (sum.exhausted ? "vide" : "~" + gramsLabel(sum.end_g) + " g"))] : null) : null,
               fit ? h("span", { class: "fit is-" + fit.level }, fit.label) : null,
             ]
             : h("span", { class: "kind" }, unknown ? "non identifiée" : "vide")));
@@ -666,12 +703,15 @@ export function mount(root, options) {
   }
 
   function renderIdle(model) {
+    // A failed end that is over never locks the page: it says so, once.
+    const notice = model.wrapped ? endNotice(model) : null;
     const heroNode = hero(
-      model.wrapped ? "Rien en attente" : "Porte inactive",
-      model.wrapped ? "Aucune impression n'attend de choix" : "Klipper n'a pas pris la main sur le départ",
-      model.wrapped
+      notice ? notice.title : (model.wrapped ? "Rien en attente" : "Porte inactive"),
+      notice ? "Vous pouvez relancer"
+        : (model.wrapped ? "Aucune impression n'attend de choix" : "Klipper n'a pas pris la main sur le départ"),
+      notice ? notice.hint : (model.wrapped
         ? "Lancez un fichier depuis Mainsail, l'écran ou Creality Print : il s'arrêtera ici, sans chauffer, jusqu'à ce que vous ayez raccordé ses filaments."
-        : "Le module est chargé mais SDCARD_PRINT_FILE n'a pas été repris. Relancez le service Klipper.",
+        : "Le module est chargé mais SDCARD_PRINT_FILE n'a pas été repris. Relancez le service Klipper."),
       "is-quiet",
       model.last ? "dernier événement : " + model.last : "");
     ui.main.append(heroNode);

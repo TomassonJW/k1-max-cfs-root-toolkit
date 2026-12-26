@@ -22,7 +22,7 @@ PAGE = os.path.join(PACKAGE, "www", "bobines")
 GATEWAY = os.path.join(ROOT, "packages", "k1-control-v1", "gateway-private-lan-no-auth-v1",
                        "nginx.conf")
 PAGE_FILES = ["index.html", "styles.css", "app.js", "bobines.js", "overlay.js", "logic.js",
-              "spools.js", "spools-logic.js", "misc-order.js"]
+              "spools.js", "spools-logic.js", "misc-order.js", "forecast.js"]
 SPOOL_COMPONENT = os.path.join(ROOT, "packages", "k1-control-v1", "spool-manager-v1",
                                "kctrl_spools.py")
 
@@ -108,7 +108,7 @@ def test_the_stylesheet_serves_the_page_and_the_shadow_root():
 
 def test_app_talks_to_moonraker_with_the_exact_routes_and_commands():
     text = read(PAGE, "bobines.js")
-    assert '"/printer/objects/query?kctrl_print_gate&print_stats"' in text
+    assert '"/printer/objects/query?kctrl_print_gate&print_stats&box=auto_refill"' in text
     assert '"/printer/gcode/script"' in text
     assert '"/printer/print/start"' in text
     assert '"/server/files/list?root=gcodes"' in text
@@ -152,13 +152,26 @@ def test_the_spool_manager_uses_only_the_routes_the_component_serves():
     served = dict(re.findall(r'\("([a-z-]+)", RequestType\.(GET|POST), self\._', component))
     read_routes = set(re.findall(r'call\("GET", API \+ "([a-z-]+)', manager))
     written = set(re.findall(r'send\("([a-z-]+)"', manager))
-    assert read_routes == {"status", "materials", "journal", "export"}
+    assert read_routes == {"status", "materials", "journal", "export", "planned"}
     assert written == {"action", "cfs-write", "import"}
     assert 'call("POST", API + path' in manager
     for name in read_routes:
         assert served[name] == "GET", name
     for name in written:
         assert served[name] == "POST", name
+
+
+def test_the_forecast_node_tests_pass():
+    run_node_tests("forecast.test.mjs")
+
+
+def test_the_forecast_is_a_pure_module_shared_by_both_windows():
+    # Document 126 : un seul calcul pour les deux fenêtres, sans réseau ni DOM.
+    forecast = read(PAGE, "forecast.js")
+    for word in ("document.", "fetch(", "window.", "/printer/", "/machine/"):
+        assert word not in forecast, word
+    for name in ("bobines.js", "spools.js"):
+        assert 'from "./forecast.js"' in read(PAGE, name)
 
 
 def test_app_never_connects_a_spool_on_its_own():
